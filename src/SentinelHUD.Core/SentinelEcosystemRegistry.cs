@@ -29,7 +29,7 @@ public readonly record struct SentinelEcosystemSummary(
     int Disabled)
 {
     public string Description => Installed == Total && Disabled == 0
-        ? "Your Sentinel ecosystem is ready. All known companion plugins are enabled."
+        ? "All known Sentinel companions are loaded."
         : Disabled > 0
             ? $"{Enabled} Sentinel {(Enabled == 1 ? "plugin" : "plugins")} enabled · {Disabled} installed but disabled · {Total - Installed} not installed"
             : $"{Installed} of {Total} Sentinel plugins installed · {Enabled} enabled";

@@ -230,7 +230,7 @@ static void TestSentinelEcosystemRegistry()
         SentinelEcosystemRegistry.Plugins.Select(plugin =>
             new SentinelPluginObservation(plugin.InternalName, true, "1.0.0")));
     Equal(
-        "Your Sentinel ecosystem is ready. All known companion plugins are enabled.",
+        "All known Sentinel companions are loaded.",
         SentinelEcosystemRegistry.Summarize(allEnabled).Description);
 }
 
