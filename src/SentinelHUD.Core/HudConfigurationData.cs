@@ -406,6 +406,8 @@ public sealed class ModernWindowConfiguration
 
 public sealed class HudAppearanceConfiguration
 {
+    public float WindowOpacity { get; set; } = 1f;
+
     public ConfigurationWindowTheme ConfigurationTheme { get; set; } = ConfigurationWindowTheme.SentinelModern;
     public ModernWindowConfiguration ModernWindow { get; set; } = new();
     public HpColourMode PlayerHpColourMode { get; set; } = HpColourMode.StaticRoleBased;

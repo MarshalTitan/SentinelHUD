@@ -374,11 +374,11 @@ internal static class Program
                 var before = native.Pos;
                 window.ToggleMinimize();
                 window.Settle();
-                Check(native.Size == new Vector2(size.X, 56f) * scale, "Minimized size does not match the Core header.");
+                Check(native.Size == new Vector2(size.X, SentinelModernAppLayoutOptions.Compact.HeaderHeight) * scale, "Minimized size does not match the Core header.");
                 Check(native.Pos == before && !native.Collapsed, "Minimize moved or natively collapsed the window.");
                 Check(SentinelModernWindowChrome.HasSingleCustomHeader(native.Flags), "Minimize lost the Core custom chrome.");
                 var header = FindWindow(window.WindowName, "##Modern2Header");
-                Check(header.Size.Y == 56f * scale && !header.ScrollbarX && !header.ScrollbarY, "Header clipped or acquired scrollbars.");
+                Check(header.Size.Y == SentinelModernAppLayoutOptions.Compact.HeaderHeight * scale && !header.ScrollbarX && !header.ScrollbarY, "Header clipped or acquired scrollbars.");
                 var calls = window.BodyCalls;
                 window.Settle();
                 Check(window.BodyCalls == calls && window.HeaderCalls > 0, "Settings rendered while minimized, or header disappeared.");
@@ -443,7 +443,7 @@ internal static class Program
         using var restored = new Fixture(new Vector2(920f, 720f), 1.25f, reloaded);
         restored.Settle();
         var native = FindWindow(restored.WindowName);
-        Check(native.Size == new Vector2(1120f, 56f) * 1.25f && native.Pos == Position, "Reload lost minimized placement.");
+        Check(native.Size == new Vector2(1120f, SentinelModernAppLayoutOptions.Compact.HeaderHeight) * 1.25f && native.Pos == Position, "Reload lost minimized placement.");
         restored.State.Expand(); // Same state operation used by /shud and Open Config.
         restored.Settle();
         Check(native.Size == new Vector2(1120f, 860f) * 1.25f, "Reopening restored the header size instead of the expanded size.");
