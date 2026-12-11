@@ -91,6 +91,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
     private readonly Action drawGlobalOpacityControl;
     private readonly Action drawHudModeStatusControl;
     private readonly ImGuiWindowFlags classicWindowFlags;
+    private SentinelWindowOpacity.ForegroundScope classicOpacity;
     private SentinelWindowOpacity Opacity => new(configuration.Current.Appearance.WindowOpacity,
         value => Update(c => c.Appearance.WindowOpacity = value), () => configuration.SaveNow());
     private int selectedLayoutModule;
@@ -158,11 +159,14 @@ public sealed class ConfigurationWindow : Window, IDisposable
         else
         {
             activeClassicStyleScope = SentinelStyleScope.PushWindow();
+            classicOpacity = SentinelWindowOpacity.PushForeground(configuration.Current.Appearance.WindowOpacity);
         }
     }
 
     public override void PostDraw()
     {
+        classicOpacity.Dispose();
+        classicOpacity = default;
         modernStyle.Pop();
         activeClassicStyleScope?.Dispose();
         activeClassicStyleScope = null;
@@ -224,7 +228,6 @@ public sealed class ConfigurationWindow : Window, IDisposable
             DrawPluginIcon = drawModernPluginIcon,
             WindowOpacity = Opacity,
             CanvasOpacity = SentinelWindowOpacity.Normalize(configuration.Current.Appearance.WindowOpacity),
-            Layout = SentinelModernAppLayoutOptions.Compact,
             ContextLabel = title,
             Status = new SentinelModernStatusPillOptions(
                 locked ? "HUD LOCKED" : "EDIT MODE",
@@ -474,7 +477,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             var size = ImGui.CalcTextSize(glyph);
             drawList.AddText(
                 minimum + (((maximum - minimum) - size) * 0.5f),
-                ImGui.ColorConvertFloat4ToU32(colour),
+                ImGui.GetColorU32(colour),
                 glyph);
         }
         finally
