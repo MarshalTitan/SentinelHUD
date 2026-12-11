@@ -90,10 +90,9 @@ public sealed class ConfigurationWindow : Window, IDisposable
     private readonly Action drawGlobalScaleControl;
     private readonly Action drawGlobalOpacityControl;
     private readonly Action drawHudModeStatusControl;
-    private readonly Action drawPluginEnabledStatus;
-    private readonly Action drawPluginDisabledStatus;
-    private readonly Action drawPluginNotInstalledStatus;
     private readonly ImGuiWindowFlags classicWindowFlags;
+    private SentinelWindowOpacity Opacity => new(configuration.Current.Appearance.WindowOpacity,
+        value => Update(c => c.Appearance.WindowOpacity = value), () => configuration.SaveNow());
     private int selectedLayoutModule;
     private string currencySearch = string.Empty;
     private bool modernThemeActive;
@@ -112,7 +111,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
     {
         this.configuration = configuration;
         modernWindowState = new SentinelHudModernWindowState(configuration.Current.Appearance.ModernWindow,
-            SentinelModernAppLayoutOptions.Default.HeaderHeight);
+            SentinelModernAppLayoutOptions.Compact.HeaderHeight);
         this.renderer = renderer;
         this.ecosystemStatus = ecosystemStatus;
         this.diagnostics = diagnostics;
@@ -124,13 +123,11 @@ public sealed class ConfigurationWindow : Window, IDisposable
         drawModernActionDock = DrawModernActionDock;
         requestModernCollapse = RequestModernCollapse;
         requestModernClose = RequestModernClose;
-        drawModernPluginIcon = DrawModernPluginIcon;
+        var crest = new SentinelPluginCrest(Plugin.TextureProvider, Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "assets", "icon.png"));
+        drawModernPluginIcon = context => crest.Draw(context, DrawModernPluginIcon);
         drawGlobalScaleControl = DrawGlobalScaleControl;
         drawGlobalOpacityControl = DrawGlobalOpacityControl;
         drawHudModeStatusControl = DrawHudModeStatusControl;
-        drawPluginEnabledStatus = DrawPluginEnabledStatus;
-        drawPluginDisabledStatus = DrawPluginDisabledStatus;
-        drawPluginNotInstalledStatus = DrawPluginNotInstalledStatus;
         classicWindowFlags = Flags;
         Size = new Vector2(920f, 720f);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -149,6 +146,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             modernWindowState.Expand();
             PersistModernWindow();
         }
+        SentinelWindowOpacity.Prepare(configuration.Current.Appearance.WindowOpacity, modernThemeActive);
         ModernWindowPresentation.Prepare(this, modernWindowState, modernThemeActive,
             classicWindowFlags, ClassicMinimumWindowSize);
         if (modernThemeActive)
@@ -182,6 +180,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
 
     private void DrawClassicShell()
     {
+        Opacity.DrawClassic(ImGuiHelpers.GlobalScale);
         DrawSectionHeader("Sentinel HUD");
         ImGui.TextDisabled("Modular enhancements for the native FFXIV HUD");
         ImGui.SameLine();
@@ -222,6 +221,9 @@ public sealed class ConfigurationWindow : Window, IDisposable
             modernNavigation.PrimaryPageId)
         {
             DrawPluginIcon = drawModernPluginIcon,
+            WindowOpacity = Opacity,
+            CanvasOpacity = SentinelWindowOpacity.Normalize(configuration.Current.Appearance.WindowOpacity),
+            Layout = SentinelModernAppLayoutOptions.Compact,
             ContextLabel = title,
             Status = new SentinelModernStatusPillOptions(
                 locked ? "HUD LOCKED" : "EDIT MODE",
@@ -427,7 +429,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
         if (modernWindowState.IsMinimized)
             modernWindowState.Expand();
         else
-            modernWindowState.Minimize(SentinelModernAppLayoutOptions.Default.HeaderHeight);
+            modernWindowState.Minimize(SentinelModernAppLayoutOptions.Compact.HeaderHeight);
         PersistModernWindow();
     }
 
@@ -511,58 +513,18 @@ public sealed class ConfigurationWindow : Window, IDisposable
 
         foreach (var status in statuses)
         {
-            var description = status.Version is null
-                ? status.Definition.Description
-                : $"{status.Definition.Description}\nInstalled version: v{status.Version}";
-            var statusWidth = SentinelModernStatusPill.Measure(
-                new SentinelModernStatusPillOptions(PluginStatusText(status.State)),
-                ImGuiHelpers.GlobalScale).X / ImGuiHelpers.GlobalScale;
-            DrawResponsiveSettingsRow(
-                $"SentinelHUD.Plugin.{status.Definition.InternalName}",
-                status.Definition.DisplayName,
-                description,
-                StatusAction(status.State),
-                SentinelModernSettingsRowLayoutOptions.Default with
-                {
-                    PreferredControlWidth = MathF.Max(190f, statusWidth),
-                    MinimumControlWidth = statusWidth,
-                },
-                ImGuiHelpers.GlobalScale);
+            var loaded = status.State == SentinelCompanionState.Enabled;
+            var label = loaded ? "LOADED" : status.State == SentinelCompanionState.InstalledDisabled ? "DISABLED" : "NOT INSTALLED";
+            SentinelStatusCard.Draw(status.Definition.InternalName, status.Definition.DisplayName, label,
+                loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ImGuiHelpers.GlobalScale,
+                status.Definition.Description, status.Version is null ? null : [$"Installed version: v{status.Version}",
+                    loaded ? "Loaded / readiness not queried" : "Installed / not loaded"]);
         }
 
         ImGui.Spacing();
         DrawMutedText("These plugins are optional companions. Sentinel HUD remains fully usable when any or all of them are absent.");
         DrawMutedText($"Status source: {ecosystemStatus.StateDescription}");
     }
-
-    private Action StatusAction(SentinelCompanionState state) => state switch
-    {
-        SentinelCompanionState.Enabled => drawPluginEnabledStatus,
-        SentinelCompanionState.InstalledDisabled => drawPluginDisabledStatus,
-        _ => drawPluginNotInstalledStatus,
-    };
-
-    private void DrawPluginEnabledStatus()
-        => DrawPluginStatus("Enabled", SentinelModernPillTone.Enabled);
-
-    private void DrawPluginDisabledStatus()
-        => DrawPluginStatus("Installed · Disabled", SentinelModernPillTone.Neutral);
-
-    private void DrawPluginNotInstalledStatus()
-        => DrawPluginStatus("Not Installed", SentinelModernPillTone.Neutral);
-
-    private static string PluginStatusText(SentinelCompanionState state) => state switch
-    {
-        SentinelCompanionState.Enabled => "Enabled",
-        SentinelCompanionState.InstalledDisabled => "Installed · Disabled",
-        _ => "Not Installed",
-    };
-
-    private void DrawPluginStatus(string text, SentinelModernPillTone tone)
-        => SentinelModernStatusPill.Draw(
-            new SentinelModernStatusPillOptions(text, tone),
-            modernShellState.Motion,
-            ImGuiHelpers.GlobalScale);
 
     public void Dispose()
     {
