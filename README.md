@@ -6,7 +6,13 @@ Sentinel HUD is a modular Dalamud enhancement layer for the normal FFXIV HUD. It
 
 Optional **Encounter Colors / Sentinel Encounter Overlay** adds native omen tinting, a shared opt-in palette and Sentinel-owned Splatoon test drawings. All new features start Off; Splatoon remains the world-space renderer. See [setup, source boundary and in-game checks](docs/ENCOUNTER_VISUALS.md).
 
-Current release: **0.8.9.2** · Dalamud API **15** · .NET **10**
+Current release: **0.8.10.0** · Dalamud API **15** · .NET **10**
+
+## Modern 3 Obsidian
+
+A new installation opens in Obsidian. Existing settings keep their selected window theme. Change themes on **Appearance** or with the Classic window theme selector. The Obsidian text size, sidebar and reduced motion controls affect the configuration window independently of HUD module sizes and colours.
+
+General shows module settings, global controls and the interaction mode. Choose any row in HUD elements to open its settings. Use the page selector inside HUD Elements and Awareness to switch categories. The custom header retains opacity, minimize, restore, drag and close controls.
 
 ## Utility ownership cleanup — 0.8.5.0 / metadata correction 0.8.5.1
 

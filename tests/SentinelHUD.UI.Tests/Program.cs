@@ -43,14 +43,42 @@ internal static class Program
             Test("native-window input priority and restored interaction", NativeUiRenderingTests.Input);
             Test("native-window editor drag resize and input priority", NativeUiRenderingTests.Editor);
             Test("full-screen helper canvases cannot hide lower arc or input", NativeUiRenderingTests.HelperCanvas);
+            Test("Obsidian defaults, configuration migration and theme round trips", TestThemes);
             Test("Dalamud JSON save/reload preserves disabled currencies, empty selection and custom order", CurrencyConfigPersistenceTests.Run);
-            Console.WriteLine($"{passed}/19 HUD UI and configuration test groups passed.");
+            Console.WriteLine($"{passed}/20 HUD UI and configuration test groups passed.");
             return 0;
         }
         catch (Exception exception)
         {
             Console.Error.WriteLine(exception);
             return 1;
+        }
+    }
+
+    private static void TestThemes()
+    {
+        var config = SentinelHUD.Configuration.CreateNew();
+        if (config.Appearance.ConfigurationTheme != ConfigurationWindowTheme.Obsidian)
+            throw new InvalidOperationException("New installations must use Obsidian.");
+
+        config.Design.TextScale = 1.28f;
+        config.Design.IconRail = true;
+        config.Appearance.WindowOpacity = .66f;
+        config.Appearance.PlayerHealth.Red = .83f;
+        foreach (var theme in Enum.GetValues<ConfigurationWindowTheme>())
+        {
+            config.Appearance.ConfigurationTheme = theme;
+            var typed = Newtonsoft.Json.JsonConvert.DeserializeObject<SentinelHUD.Configuration>(
+                Newtonsoft.Json.JsonConvert.SerializeObject(config))!;
+            var fallback = JsonSerializer.Deserialize<SentinelHUD.Configuration>(JsonSerializer.Serialize(config))!;
+            foreach (var read in new[] { typed, fallback })
+            {
+                HudConfigurationMigrator.Normalize(read);
+                if (read.Appearance.ConfigurationTheme != theme || read.Design.TextScale != 1.28f ||
+                    !read.Design.IconRail || read.Appearance.WindowOpacity != .66f ||
+                    read.Appearance.PlayerHealth.Red != .83f)
+                    throw new InvalidOperationException("Changing themes lost saved appearance settings.");
+            }
         }
     }
 

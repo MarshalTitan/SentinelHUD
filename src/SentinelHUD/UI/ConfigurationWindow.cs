@@ -13,7 +13,7 @@ using SentinelHUD.Services;
 
 namespace SentinelHUD.UI;
 
-public sealed class ConfigurationWindow : Window, IDisposable
+public sealed partial class ConfigurationWindow : Window, IDisposable
 {
     private static readonly string[] HighlightModes = ["Off", "Always", "Combat Only", "Duty Only"];
     private static readonly string[] HighlightColours = ["Yellow", "Green", "Blue", "White", "Custom"];
@@ -118,6 +118,10 @@ public sealed class ConfigurationWindow : Window, IDisposable
         this.diagnostics = diagnostics;
         this.configurationStore = configurationStore;
         this.pluginInterface = pluginInterface;
+        fonts = new ObsidianFonts(pluginInterface);
+        drawObsidianPage = DrawObsidianPage;
+        selectObsidianPage = id => SelectModernPrimaryPage(ModernPrimaryNavigation[id].Id);
+        saveDesign = SaveDesign;
         selectModernPrimaryPage = SelectModernPrimaryPage;
         drawModernPage = DrawModernPage;
         drawModernSecondaryNavigation = DrawModernSecondaryNavigation;
@@ -141,8 +145,10 @@ public sealed class ConfigurationWindow : Window, IDisposable
         activeClassicStyleScope?.Dispose();
         activeClassicStyleScope = null;
         modernStyle.Pop();
-        modernThemeActive = configuration.Current.Appearance.ConfigurationTheme
-                            == ConfigurationWindowTheme.SentinelModern;
+        PopObsidian();
+        var theme = configuration.Current.Appearance.ConfigurationTheme;
+        obsidianActive = theme == ConfigurationWindowTheme.Obsidian;
+        modernThemeActive = obsidianActive || theme == ConfigurationWindowTheme.SentinelModern;
         if (!modernThemeActive && modernWindowState.IsMinimized)
         {
             modernWindowState.Expand();
@@ -153,8 +159,23 @@ public sealed class ConfigurationWindow : Window, IDisposable
             classicWindowFlags, ClassicMinimumWindowSize);
         if (modernThemeActive)
         {
-            var scale = ImGuiHelpers.GlobalScale;
-            modernStyle.PushAppShell(scale);
+            if (obsidianActive)
+            {
+                Flags |= ImGuiWindowFlags.NoBackground;
+                if (!modernWindowState.IsMinimized)
+                {
+                    var height = MathF.Max(320f, (ImGui.GetMainViewport().WorkSize.Y - 20f) / ImGuiHelpers.GlobalScale);
+                    if (SizeCondition == ImGuiCond.FirstUseEver)
+                        Size = new Vector2(920f, MathF.Min(height, 720f));
+                    SizeConstraints = new WindowSizeConstraints
+                    {
+                        MinimumSize = new Vector2(720f, MathF.Min(height, 560f)),
+                        MaximumSize = new Vector2(float.MaxValue),
+                    };
+                }
+                obsidianStyle = ObsidianStyle.Push(configuration.Current.Design, fonts);
+            }
+            modernStyle.PushAppShell(ControlScale);
         }
         else
         {
@@ -168,6 +189,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
         classicOpacity.Dispose();
         classicOpacity = default;
         modernStyle.Pop();
+        PopObsidian();
         activeClassicStyleScope?.Dispose();
         activeClassicStyleScope = null;
     }
@@ -176,7 +198,10 @@ public sealed class ConfigurationWindow : Window, IDisposable
     {
         if (modernThemeActive)
         {
-            DrawModernShell();
+            if (obsidianActive)
+                DrawObsidianShell();
+            else
+                DrawModernShell();
             return;
         }
 
@@ -188,9 +213,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
         Opacity.DrawClassic(ImGuiHelpers.GlobalScale);
         DrawSectionHeader("Sentinel HUD");
         ImGui.TextDisabled("Modular enhancements for the native FFXIV HUD");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Use Sentinel Modern theme"))
-            Update(c => c.Appearance.ConfigurationTheme = ConfigurationWindowTheme.SentinelModern);
+        DrawThemeSelector();
         ImGui.Spacing();
         if (!ImGui.BeginTabBar("SentinelHUD-SettingsTabs"))
             return;
@@ -262,8 +285,11 @@ public sealed class ConfigurationWindow : Window, IDisposable
     {
         var page = modernNavigation.ContentPage;
         var (title, description) = GetModernPageMetadata(page);
-        SentinelModernUi.PageHeading(title, description);
-        ImGui.Spacing();
+        if (!obsidianActive)
+        {
+            SentinelModernUi.PageHeading(title, description);
+            ImGui.Spacing();
+        }
 
         switch (page)
         {
@@ -342,7 +368,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
 
     private void DrawModernGeneral()
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = ControlScale;
         SentinelModernUi.SectionHeader("Global HUD");
         DrawToggle("Enable Sentinel HUD", configuration.Current.Enabled, value => Update(c => c.Enabled = value));
         if (DrawToggle("Lock HUD", configuration.Current.Locked, value => Update(c => c.Locked = value)))
@@ -382,7 +408,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
                     ? SentinelModernPillTone.Ready
                     : SentinelModernPillTone.Warning),
             modernShellState.Motion,
-            ImGuiHelpers.GlobalScale);
+            ControlScale);
 
     private void DrawGlobalScaleControl()
     {
@@ -396,7 +422,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
     private void DrawGlobalOpacityControl()
     {
         var value = configuration.Current.GlobalOpacity;
-        if (ImGui.SliderFloat("##GlobalOpacity", ref value, 0.2f, 1f, "%.0f%%"))
+        if (OpacitySlider("##GlobalOpacity", ref value, 0.2f))
             Update(c => c.GlobalOpacity = value);
     }
 
@@ -451,7 +477,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             context.DrawList,
             context.Minimum,
             context.Maximum,
-            SentinelModernPalette.Text);
+            SentinelThemePalette.Text);
 
     private static void DrawModernNavigationIcon(
         FontAwesomeIcon icon,
@@ -520,7 +546,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             var loaded = status.State == SentinelCompanionState.Enabled;
             var label = loaded ? "LOADED" : status.State == SentinelCompanionState.InstalledDisabled ? "DISABLED" : "NOT INSTALLED";
             SentinelStatusCard.Draw(status.Definition.InternalName, status.Definition.DisplayName, label,
-                loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ImGuiHelpers.GlobalScale,
+                loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ControlScale,
                 status.Definition.Description, status.Version is null ? null : [$"Installed version: v{status.Version}",
                     loaded ? "Loaded / readiness not queried" : "Installed / not loaded"]);
         }
@@ -538,6 +564,8 @@ public sealed class ConfigurationWindow : Window, IDisposable
         activeClassicStyleScope?.Dispose();
         activeClassicStyleScope = null;
         modernStyle.Dispose();
+        PopObsidian();
+        fonts.Dispose();
         modernShellState.Dispose();
     }
 
@@ -557,7 +585,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             renderer.RequestRepositionAll();
         }
         var globalOpacity = config.GlobalOpacity;
-        if (ImGui.SliderFloat("Global opacity", ref globalOpacity, 0.2f, 1f, "%.0f%%"))
+        if (OpacitySlider("Global opacity", ref globalOpacity, 0.2f))
             Update(c => c.GlobalOpacity = globalOpacity);
 
         ImGui.Spacing();
@@ -1209,7 +1237,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
         const ImGuiColorEditFlags flags = ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.AlphaBar;
         if (modernThemeActive)
             DrawResponsiveSettingsRow("Encounter.Colour." + id, label, "RGBA picker / HEX input",
-                () => changed = ImGui.ColorEdit4("##Value", ref next, flags), 230f, ImGuiHelpers.GlobalScale);
+                () => changed = ImGui.ColorEdit4("##Value", ref next, flags), 230f, ControlScale);
         else changed = ImGui.ColorEdit4(label + "##Encounter." + id, ref next, flags);
         if (changed) Update(c => setter(c, next));
         var preset = 0;
@@ -1252,6 +1280,13 @@ public sealed class ConfigurationWindow : Window, IDisposable
     private void DrawAppearance()
     {
         var appearance = configuration.Current.Appearance;
+        if (modernThemeActive)
+        {
+            DrawSectionHeader("Configuration window");
+            DrawThemeSelector();
+            if (obsidianActive)
+                DrawObsidianSettings();
+        }
         DrawSectionHeader("Bar Colours");
         var playerMode = (int)appearance.PlayerHpColourMode;
         if (DrawComboSetting(
@@ -1739,10 +1774,26 @@ public sealed class ConfigurationWindow : Window, IDisposable
             description,
             () => changed = ImGui.Combo("##Value", ref next, choices, choices.Length),
             controlWidth: 230f,
-            scale: ImGuiHelpers.GlobalScale);
+            scale: ControlScale);
         value = next;
         return changed;
     }
+
+    // Saved values are fractions. ImGui formats and rounds the slider's
+    // underlying value, so convert only during actual percentage edits.
+    private static bool OpacitySlider(string id, ref float fraction, float minimum)
+    {
+        var percent = fraction * 100f;
+        if (!ImGui.SliderFloat(id, ref percent, minimum * 100f, 100f, "%.0f%%", ImGuiSliderFlags.AlwaysClamp))
+            return false;
+        fraction = percent / 100f;
+        return true;
+    }
+
+    private static bool SettingSlider(string id, ref float value, float minimum, float maximum, string format)
+        => maximum == 1f && format == "%.0f%%"
+            ? OpacitySlider(id, ref value, minimum)
+            : ImGui.SliderFloat(id, ref value, minimum, maximum, format);
 
     private bool DrawSliderSetting(
         string id,
@@ -1754,7 +1805,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
         string format)
     {
         if (!modernThemeActive)
-            return ImGui.SliderFloat($"{label}##{id}", ref value, minimum, maximum, format);
+            return SettingSlider($"{label}##{id}", ref value, minimum, maximum, format);
 
         var next = value;
         var changed = false;
@@ -1762,9 +1813,9 @@ public sealed class ConfigurationWindow : Window, IDisposable
             $"SentinelHUD.Setting.{id}",
             label,
             description,
-            () => changed = ImGui.SliderFloat("##Value", ref next, minimum, maximum, format),
+            () => changed = SettingSlider("##Value", ref next, minimum, maximum, format),
             controlWidth: 230f,
-            scale: ImGuiHelpers.GlobalScale);
+            scale: ControlScale);
         value = next;
         return changed;
     }
@@ -1786,7 +1837,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             description,
             () => changed = ImGui.ColorEdit3("##Value", ref next),
             controlWidth: 230f,
-            scale: ImGuiHelpers.GlobalScale);
+            scale: ControlScale);
         value = next;
         return changed;
     }
@@ -1838,10 +1889,10 @@ public sealed class ConfigurationWindow : Window, IDisposable
                     value ? "On" : "Off",
                     ref value,
                     modernShellState.Motion,
-                    ImGuiHelpers.GlobalScale,
+                    ControlScale,
                     width: 100f),
                 controlWidth: 100f,
-                scale: ImGuiHelpers.GlobalScale);
+                scale: ControlScale);
             if (!changed)
                 return false;
             setter(value);
@@ -1875,7 +1926,7 @@ public sealed class ConfigurationWindow : Window, IDisposable
             return;
         }
 
-        ImGui.PushStyleColor(ImGuiCol.Text, SentinelModernPalette.Muted);
+        ImGui.PushStyleColor(ImGuiCol.Text, SentinelThemePalette.Muted);
         try
         {
             ImGui.TextWrapped(text);

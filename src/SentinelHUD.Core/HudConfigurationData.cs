@@ -131,6 +131,7 @@ public enum ConfigurationWindowTheme
 {
     Classic,
     SentinelModern,
+    Obsidian,
 }
 
 public sealed class ModuleLayoutConfiguration

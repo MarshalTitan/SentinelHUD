@@ -186,9 +186,16 @@ public sealed class HudRenderer
         }
     }
 
+    // Only presentation chrome uses the window theme. Resource bars, job colours,
+    // casts, targeting and module measurements retain the player's HUD settings.
+    private Vector4 headingColour;
+    private bool obsidian;
+
     private void DrawGameplay()
     {
         var config = configuration.Current;
+        obsidian = config.Appearance.ConfigurationTheme == ConfigurationWindowTheme.Obsidian;
+        headingColour = obsidian ? Obsidian.Color(Obsidian.Mint) : SentinelPalette.HeaderGold;
         actorInteractions.BeginFrame();
         hudEditor.BeginFrame();
         ResetVisibilityState();
@@ -259,7 +266,7 @@ public sealed class HudRenderer
         if (config.Locked)
         {
             if (!actorInteractions.ShouldSuspendActorInput)
-                actorInteractions.Draw(NativeUiOcclusion.Mask);
+                actorInteractions.Draw(NativeUiOcclusion.Mask, obsidian);
         }
         else
         {
@@ -339,9 +346,15 @@ public sealed class HudRenderer
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, module.BorderEnabled && !arc ? 1f : 0f);
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha
             * (arc || module is CastModuleConfiguration ? module.Opacity * root.GlobalOpacity : 1f));
-        var borderColour = SentinelPalette.HeaderGold;
+        var borderColour = headingColour;
         borderColour.W = module.BorderOpacity * root.GlobalOpacity;
         ImGui.PushStyleColor(ImGuiCol.Border, borderColour);
+        if (obsidian)
+        {
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, Obsidian.Color(0x141618));
+            ImGui.PushStyleColor(ImGuiCol.Text, Obsidian.Color(Obsidian.Ink));
+            ImGui.PushStyleColor(ImGuiCol.TextDisabled, Obsidian.Color(Obsidian.Silver));
+        }
         try
         {
             var flags = ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar
@@ -434,7 +447,7 @@ public sealed class HudRenderer
         }
         finally
         {
-            ImGui.PopStyleColor();
+            ImGui.PopStyleColor(obsidian ? 4 : 1);
             ImGui.PopStyleVar(currency ? 3 : 2);
         }
     }
@@ -487,7 +500,7 @@ public sealed class HudRenderer
         else if (config.ShowName)
         {
             var headerStart = ImGui.GetCursorScreenPos();
-            ImGui.TextColored(SentinelPalette.HeaderGold, actor.Name.TextValue);
+            ImGui.TextColored(headingColour, actor.Name.TextValue);
             CaptureHeader(headerStart);
         }
         if (config.ShowDistance && (config.BarStyle != HudBarStyle.Arc || actor is not ICharacter))
@@ -623,7 +636,7 @@ public sealed class HudRenderer
         if (config.ShowName)
         {
             var headerStart = ImGui.GetCursorScreenPos();
-            ImGui.TextColored(SentinelPalette.HeaderGold, actor.Name.TextValue);
+            ImGui.TextColored(headingColour, actor.Name.TextValue);
             CaptureHeader(headerStart);
         }
         if (actor is ICharacter character)
@@ -648,7 +661,7 @@ public sealed class HudRenderer
         if (config.ShowName)
         {
             var headerStart = ImGui.GetCursorScreenPos();
-            ImGui.TextColored(SentinelPalette.HeaderGold, actor.Name.TextValue);
+            ImGui.TextColored(headingColour, actor.Name.TextValue);
             CaptureHeader(headerStart);
         }
         if (actor is ICharacter character)
@@ -751,7 +764,7 @@ public sealed class HudRenderer
         var name = actor.Name.TextValue;
         if (metadata.Length == 0)
         {
-            ImGui.TextColored(SentinelPalette.HeaderGold, name);
+            ImGui.TextColored(headingColour, name);
             CaptureHeader(headerStart);
             return;
         }
@@ -760,7 +773,7 @@ public sealed class HudRenderer
         var nameWidth = ImGui.CalcTextSize(name).X;
         var metadataWidth = ImGui.CalcTextSize(metadata).X;
         var startX = ImGui.GetCursorPosX();
-        ImGui.TextColored(SentinelPalette.HeaderGold, name);
+        ImGui.TextColored(headingColour, name);
         if (nameWidth + metadataWidth + 16f <= available)
         {
             ImGui.SameLine(startX + available - metadataWidth);

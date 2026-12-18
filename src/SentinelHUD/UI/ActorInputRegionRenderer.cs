@@ -10,7 +10,7 @@ public static class ActorInputRegionRenderer
 {
     private static readonly NativeUiInputPartition partition = new();
     public static (bool Left, bool Right) Draw(string name, Vector2 minimum, Vector2 maximum,
-        bool allowTargeting, bool showOutline, NativeUiOcclusionMask? nativeUi = null)
+        bool allowTargeting, bool showOutline, NativeUiOcclusionMask? nativeUi = null, bool obsidian = false)
     {
         var pieces = partition.Split(minimum, maximum, nativeUi);
         var blocked = nativeUi?.Contains(ImGui.GetMousePos()) == true;
@@ -19,14 +19,14 @@ public static class ActorInputRegionRenderer
         {
             var r = pieces[i];
             var click = DrawPart(partition.Name(name, i), new(r.Left, r.Top), new(r.Right, r.Bottom),
-                allowTargeting, showOutline, blocked);
+                allowTargeting, showOutline, blocked, obsidian);
             left |= click.Left; right |= click.Right;
         }
         return blocked ? default : (left, right);
     }
 
     private static (bool Left, bool Right) DrawPart(string name, Vector2 minimum, Vector2 maximum,
-        bool allowTargeting, bool showOutline, bool blocked)
+        bool allowTargeting, bool showOutline, bool blocked, bool obsidian)
     {
         var size = maximum - minimum;
         ImGui.SetNextWindowPos(minimum, ImGuiCond.Always);
@@ -51,7 +51,7 @@ public static class ActorInputRegionRenderer
                 {
                     if (allowTargeting) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
                     if (showOutline) ImGui.GetForegroundDrawList().AddRect(minimum, maximum,
-                        ImGui.ColorConvertFloat4ToU32(SentinelPalette.HeaderGold), 2f, ImDrawFlags.None, 1f);
+                        ImGui.ColorConvertFloat4ToU32(obsidian ? Obsidian.Color(Obsidian.Mint) : SentinelPalette.HeaderGold), 2f, ImDrawFlags.None, 1f);
                 }
                 return (ImGui.IsItemClicked(ImGuiMouseButton.Left), ImGui.IsItemClicked(ImGuiMouseButton.Right));
             }

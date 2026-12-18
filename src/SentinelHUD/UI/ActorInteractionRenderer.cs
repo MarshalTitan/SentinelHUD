@@ -72,7 +72,7 @@ public sealed class ActorInteractionRenderer(
             reference, allowTargeting, allowContextMenu, priority));
     }
 
-    public void Draw(NativeUiOcclusionMask? nativeUi = null)
+    public void Draw(NativeUiOcclusionMask? nativeUi = null, bool obsidian = false)
     {
         interactions.Sort(static (left, right) => left.Priority.CompareTo(right.Priority));
         var mousePosition = ImGui.GetMousePos();
@@ -88,7 +88,7 @@ public sealed class ActorInteractionRenderer(
             var interaction = interactions[index];
             if (interaction.Contains(mousePosition) && interaction.Priority < winningPriority)
                 continue;
-            Draw(interaction, index, nativeUi);
+            Draw(interaction, index, nativeUi, obsidian);
         }
     }
 
@@ -104,10 +104,10 @@ public sealed class ActorInteractionRenderer(
         }
     }
 
-    private void Draw(ActorInteraction interaction, int index, NativeUiOcclusionMask? nativeUi)
+    private void Draw(ActorInteraction interaction, int index, NativeUiOcclusionMask? nativeUi, bool obsidian)
     {
         var click = ActorInputRegionRenderer.Draw(WindowNames[index], interaction.Minimum,
-            interaction.Maximum, interaction.AllowTargeting, interaction.ShowOutline, nativeUi);
+            interaction.Maximum, interaction.AllowTargeting, interaction.ShowOutline, nativeUi, obsidian);
         if (interaction.AllowTargeting && click.Left) targeting.TryTarget(interaction.Reference);
         if (interaction.AllowContextMenu && click.Right)
         {

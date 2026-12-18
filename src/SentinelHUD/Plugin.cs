@@ -56,8 +56,12 @@ public sealed class Plugin : IDalamudPlugin
         var store = new ResilientConfigurationStore(PluginInterface, diagnostics, logger);
         configuration = lifetime.Add(new ConfigurationCoordinator<Configuration>(
             store,
-            static () => new Configuration(),
-            static value => HudConfigurationMigrator.Normalize(value),
+            () => store.ConfigurationFileExisted ? new Configuration() : Configuration.CreateNew(),
+            static value =>
+            {
+                value.Design ??= new();
+                return HudConfigurationMigrator.Normalize(value);
+            },
             saveAfterLoad: false));
         if (!store.ConfigurationFileExisted
             || store.UsedRawFallback
@@ -147,7 +151,7 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         diagnostics.Information($"{identity.DiagnosticPrefix} loaded with configuration schema {configuration.Current.Version}.");
-        logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.3.1.0 pinned at 300703b360a58fb4b73bf7675d31fe8cab4614cd.");
+        logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.5.1.1 pinned at 0900fafbf2caef3ed7ea4178ae0ca53d4258c299.");
     }
 
     public void Dispose()

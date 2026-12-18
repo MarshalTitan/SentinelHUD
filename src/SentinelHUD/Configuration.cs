@@ -1,4 +1,5 @@
 using Dalamud.Configuration;
+using SentinelCore.UI;
 using SentinelHUD.Core;
 
 namespace SentinelHUD;
@@ -6,4 +7,11 @@ namespace SentinelHUD;
 [Serializable]
 public sealed class Configuration : HudConfigurationData, IPluginConfiguration
 {
+    public ObsidianOptions Design { get; set; } = new();
+
+    // Keep deserialization defaults for existing installations and recovery files.
+    public static Configuration CreateNew() => new()
+    {
+        Appearance = { ConfigurationTheme = ConfigurationWindowTheme.Obsidian },
+    };
 }
