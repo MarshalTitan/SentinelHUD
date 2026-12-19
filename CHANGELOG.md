@@ -1,3 +1,7 @@
+# 0.8.10.5
+
+Sentinel Hub can now show the current number of actor panels, currency selection count and native window priority. The read-only summary excludes names, targets, balances and currency IDs. All existing layouts, settings and controls are preserved.
+
 # 0.8.10.4
 
 Replace an unsupported arrow in the Relay description with a plain-language description so the bundled font can render the whole row.

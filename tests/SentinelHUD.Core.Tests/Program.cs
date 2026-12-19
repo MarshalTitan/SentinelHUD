@@ -7,6 +7,24 @@ using System.Globalization;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Hub status reports panel activity and configuration without identity or balances", () =>
+    {
+        var settings = new HudConfigurationData();
+        string Read(bool hidden = false) => HubSummary.Format(settings, hidden, true, false, true, false);
+        if (Read() != "HUD on · 2 actor panels\nTracker off · Native priority on")
+            throw new InvalidOperationException("Incorrect HUD status.");
+        settings.CurrencyTracker.Enabled = true;
+        settings.CurrencyTracker.SelectedCurrencies = [90123, 0, 90123];
+        settings.RespectNativeWindows = false;
+        settings.Locked = false;
+        if (Read(true) != "Game UI hidden\n1 currency · Native priority off" ||
+            HubSummary.Format(settings, false, false, false, true, false) !=
+                "Editing · 1 actor panel\n1 currency · Native priority off")
+            throw new InvalidOperationException("Incorrect aggregate or unsafe currency details.");
+        settings.Enabled = false;
+        if (Read() != "HUD disabled\nOpen settings to enable")
+            throw new InvalidOperationException("Disabled HUD exposed stale panel counts.");
+    }),
     ("native window rectangle subtraction and union coverage", NativeUiOcclusionTests.Geometry),
     ("native panel classification excludes persistent HUD and world", NativeUiOcclusionTests.Windows),
     ("native frame evidence rejects viewport helper canvases", NativeUiOcclusionTests.BoundsEvidence),

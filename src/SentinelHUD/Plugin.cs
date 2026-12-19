@@ -157,6 +157,28 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.OpenMainUi -= OpenConfiguration;
         });
 
+        try
+        {
+            var summary = PluginInterface.GetIpcProvider<string>("Sentinel.SentinelHUD.Summary.v1");
+            var stopped = lifetime.Token;
+            summary.RegisterFunc(() =>
+            {
+                if (stopped.IsCancellationRequested || !Framework.IsInFrameworkUpdateThread)
+                    return "Summary unavailable";
+                if (!ClientState.IsLoggedIn)
+                    return "Waiting for character";
+
+                return HubSummary.Format(configuration.Current, GameGui.GameUiHidden,
+                    hudRenderer.PlayerVisible, hudRenderer.TargetVisible,
+                    hudRenderer.FocusTargetVisible, hudRenderer.TargetOfTargetVisible);
+            });
+            lifetime.Add(() => summary.UnregisterFunc());
+        }
+        catch
+        {
+            PluginLog.Warning("Optional HUD summary registration failed.");
+        }
+
         diagnostics.Information($"{identity.DiagnosticPrefix} loaded with configuration schema {configuration.Current.Version}.");
         logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.6.1.1 pinned at 386c738d966c6cd88028969f64eda27bc062eaa5.");
     }
