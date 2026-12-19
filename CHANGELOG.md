@@ -1,3 +1,7 @@
+# 0.8.10.4
+
+Replace an unsupported arrow in the Relay description with a plain-language description so the bundled font can render the whole row.
+
 # 0.8.10.3
 
 Show all 15 optional Sentinel companions with shared status cards, manual window shortcuts and explicit unknown state during discovery failures. Upgrade the three pinned SentinelCore libraries to 0.6.1.1.

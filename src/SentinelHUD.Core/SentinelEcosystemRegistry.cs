@@ -58,7 +58,7 @@ public static class SentinelEcosystemRegistry
         new(
             "Sentinel Relay",
             "SentinelRelay",
-            "FFXIV ↔ Discord chat relay."),
+            "Two-way chat relay between FFXIV and Discord."),
         new(
             "Sentinel Profiles",
             "SentinelProfiles",
