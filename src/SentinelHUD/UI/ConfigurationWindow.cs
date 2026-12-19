@@ -373,6 +373,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         DrawToggle("Enable Sentinel HUD", configuration.Current.Enabled, value => Update(c => c.Enabled = value));
         if (DrawToggle("Lock HUD", configuration.Current.Locked, value => Update(c => c.Locked = value)))
             renderer.RequestRepositionAll();
+        DrawToggle("Show pinned Sentinel Goals", configuration.Current.ShowGoalPins, value => Update(c => c.ShowGoalPins = value));
         DrawToggle("Respect Native Windows", configuration.Current.RespectNativeWindows,
             value => Update(c => c.RespectNativeWindows = value));
         DrawMutedText("Native menus cover only overlapping HUD graphics and input regions. Configuration stays a normal plugin window.");
@@ -575,6 +576,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         DrawToggle("Enable Sentinel HUD", config.Enabled, value => Update(c => c.Enabled = value));
         if (DrawToggle("Lock HUD", config.Locked, value => Update(c => c.Locked = value)))
             renderer.RequestRepositionAll();
+        DrawToggle("Show pinned Sentinel Goals", config.ShowGoalPins, value => Update(c => c.ShowGoalPins = value));
         DrawToggle("Respect Native Windows", config.RespectNativeWindows,
             value => Update(c => c.RespectNativeWindows = value));
 

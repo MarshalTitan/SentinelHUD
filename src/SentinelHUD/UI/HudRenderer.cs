@@ -55,6 +55,8 @@ public sealed class HudRenderer
     private HudDiagnosticState lastDiagnosticState;
     private bool hasDiagnosticState;
 
+    private readonly GoalReadout goalReadout;
+
     public HudRenderer(
         ConfigurationCoordinator<Configuration> configuration,
         HudDataService data,
@@ -74,8 +76,10 @@ public sealed class HudRenderer
         IGameGui gameGui,
         IClientState clientState,
         ICondition condition,
-        DiagnosticBuffer diagnostics)
+        DiagnosticBuffer diagnostics,
+        Func<string?> readGoalPins)
     {
+        goalReadout = new GoalReadout(readGoalPins);
         this.configuration = configuration;
         this.data = data;
         this.selfHighlight = selfHighlight;
@@ -209,6 +213,8 @@ public sealed class HudRenderer
         nativeTargetOverlay.Draw(config.Target.NativeHpOverlay, config.Enabled,
             runtime.IsLoggedIn, runtime.IsInCombat, target);
 
+        goalReadout.Draw(config, config.Enabled && !gameGui.GameUiHidden && runtime.IsLoggedIn
+            && player != null && !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51], obsidian);
         if (!config.Enabled || gameGui.GameUiHidden)
         {
             RecordState(config);

@@ -1,3 +1,7 @@
+# 0.8.10.1 - Optional Sentinel Goals readout
+
+- Enable pinned progress in General and share pins from Sentinel Goals. The passive readout stays hidden by default, follows HUD visibility, scale and opacity, and uses the existing clipped background layer.
+
 # 0.8.9.3 - Keep Currency Tracker selections after restart
 
 - Currency Tracker now keeps disabled currencies disabled after plugin and game restarts. Saved selections replace the initial defaults, including an empty selection. The default for new configurations, currency order, layout and other HUD settings remain unchanged.

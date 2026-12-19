@@ -152,7 +152,12 @@ public sealed partial class ConfigurationWindow
             config.Locked ? "Unrelated HUD space remains click-through. Unlock the HUD to edit it." :
             "Actor targeting is suspended while editing. Lock the HUD to finish.",
             24, 132, 20, mode.Width - 48, Obsidian.Silver);
-        mode.Finish();
+        var pins = page.At(0, (wide ? 103 : height + 121) + height + 186, page.Width, 125);
+        pins.Card("Sentinel Goals", ObsidianIcon.Target);
+        if (Toggle(pins, "Show pinned goals", 91, config.ShowGoalPins,
+            "Turn on sharing in Sentinel Goals under Tracking. Up to two pins appear at the top of the screen."))
+            Update(c => c.ShowGoalPins = !c.ShowGoalPins);
+        pins.Finish();
     }
 
     private static bool Toggle(ObsidianCanvas card, string label, float y, bool enabled, string? hint = null)

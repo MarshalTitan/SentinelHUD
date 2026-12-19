@@ -105,6 +105,12 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface, diagnostics));
         var cameraZoom = lifetime.Add<IExtendedCameraZoomService>(
             new ExtendedCameraZoomService(PluginInterface, ClientState, Condition));
+        Dalamud.Plugin.Ipc.ICallGateSubscriber<string>? pins = null;
+        string? ReadGoalPins()
+        {
+            pins ??= PluginInterface.GetIpcSubscriber<string>("Sentinel.SentinelGoals.Hud.v1");
+            return pins.HasFunction ? pins.InvokeFunc() : null;
+        }
         hudRenderer = new HudRenderer(
             configuration,
             data,
@@ -124,7 +130,8 @@ public sealed class Plugin : IDalamudPlugin
             GameGui,
             ClientState,
             Condition,
-            diagnostics);
+            diagnostics,
+            ReadGoalPins);
         configurationWindow = lifetime.Add(new ConfigurationWindow(
             configuration, hudRenderer, ecosystemStatus,
             diagnostics, store, PluginInterface));

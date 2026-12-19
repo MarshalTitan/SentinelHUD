@@ -7,6 +7,7 @@ namespace SentinelHUD;
 [Serializable]
 public sealed class Configuration : HudConfigurationData, IPluginConfiguration
 {
+    public bool ShowGoalPins { get; set; }
     public ObsidianOptions Design { get; set; } = new();
 
     // Keep deserialization defaults for existing installations and recovery files.

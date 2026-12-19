@@ -36,6 +36,7 @@ internal static class Program
             Test("arc upper totals, lower values and independent text scaling", TestArcResourceText);
             Test("arc islands pass empty space through and preserve bar clicks", TestArcInputs);
             Test("currency compact/full layouts wrap at narrow widths", TestCurrencyLayouts);
+            Test("opt-in goal pins are bounded and reset when unavailable", TestGoalPins);
             Test("native omen ABI memory validation and colour restoration", EncounterInteropTests.Memory);
             Test("Splatoon public API mapping, lifetime and scoped removal", EncounterInteropTests.SplatoonContract);
             Test("native-window scissors preserve geometry and partial visibility", NativeUiRenderingTests.Commands);
@@ -321,6 +322,35 @@ internal static class Program
                 }
                 ImGui.Render();
             }
+        });
+    }
+
+    private static void TestGoalPins()
+    {
+        var settings = SentinelHUD.Configuration.CreateNew();
+        int calls = 0;
+        string payload = "Big Fish  11/12  +2 today";
+        var pins = new GoalReadout(() => { calls++; return payload; });
+        Check(pins.Sample(settings.ShowGoalPins, 100) == "" && calls == 0, "Readout should start off");
+        Check(pins.Sample(true, 110) == payload && pins.Sample(true, 999) == payload && calls == 1, "Sample should be cached");
+        Check(pins.Sample(false, 1000) == "", "Disabling must clear the cache");
+        payload = "invalid\nextra\nlines";
+        Check(pins.Sample(true, 1100) == "", "Refuse more than two lines");
+        payload = new string('x', 161);
+        Check(pins.Sample(true, 2200) == "", "Refuse oversized summaries");
+        Check(new GoalReadout(() => throw new InvalidOperationException()).Sample(true, 1) == "", "Provider failure must be isolated");
+        InContext(() =>
+        {
+            settings.ShowGoalPins = true;
+            payload = "Big Fish  11/12  +2 today\nHunts  88/99  +3 today";
+            ImGui.NewFrame();
+            var bg = ImGui.GetBackgroundDrawList();
+            var before = bg.IdxBuffer.Size;
+            pins.Draw(settings, false, true);
+            Check(bg.IdxBuffer.Size == before, "Hidden HUD should remain clear");
+            pins.Draw(settings, true, true);
+            Check(bg.IdxBuffer.Size > before, "Visible pins should add clipped background graphics");
+            ImGui.Render();
         });
     }
 

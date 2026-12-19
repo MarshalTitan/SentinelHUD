@@ -6,7 +6,9 @@ Sentinel HUD is a modular Dalamud enhancement layer for the normal FFXIV HUD. It
 
 Optional **Encounter Colors / Sentinel Encounter Overlay** adds native omen tinting, a shared opt-in palette and Sentinel-owned Splatoon test drawings. All new features start Off; Splatoon remains the world-space renderer. See [setup, source boundary and in-game checks](docs/ENCOUNTER_VISUALS.md).
 
-Current release: **0.8.10.0** · Dalamud API **15** · .NET **10**
+Optional **Sentinel Goals** pins show up to two progress totals and daily gains at the top center of the HUD. In `/sgoals`, pin a goal and allow HUD sharing under **Tracking**. In `/shud`, enable **General > Show pinned goals**. The readout starts off and respects global opacity, scale, UI visibility and native-window clipping. It receives only a short local summary once per second while visible. Custom goal names stay in Goals. If sharing stops or Goals unloads, the readout disappears.
+
+Current release: **0.8.10.1** · Dalamud API **15** · .NET **10**
 
 ## Modern 3 Obsidian
 
