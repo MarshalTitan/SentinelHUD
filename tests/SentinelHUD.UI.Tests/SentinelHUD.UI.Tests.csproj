@@ -19,6 +19,7 @@
     <Compile Include="../../src/SentinelHUD/UI/NativeUiInputPartition.cs" Link="Consumer/NativeUiInputPartition.cs" />
     <Compile Include="../../src/SentinelHUD/UI/NativeUiDrawClipper.cs" Link="Consumer/NativeUiDrawClipper.cs" />
     <Compile Include="../../src/SentinelHUD/UI/HudEditorInteractionRenderer.cs" Link="Consumer/HudEditorInteractionRenderer.cs" />
+    <Compile Include="../../src/SentinelHUD/UI/CompanionCards.cs" Link="Consumer/CompanionCards.cs" />
     <Compile Include="../../src/SentinelHUD/UI/GoalReadout.cs" Link="Consumer/GoalReadout.cs" />
     <Compile Include="../../src/SentinelHUD/Configuration.cs" Link="Consumer/Configuration.cs" />
     <Compile Include="../../src/SentinelHUD/UI/CurrencyTrackerRenderer.cs" Link="Consumer/CurrencyTrackerRenderer.cs" />

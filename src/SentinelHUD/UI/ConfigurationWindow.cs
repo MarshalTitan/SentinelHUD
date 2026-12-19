@@ -73,6 +73,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     private readonly ConfigurationCoordinator<Configuration> configuration;
     private readonly HudRenderer renderer;
     private readonly SentinelEcosystemStatusService ecosystemStatus;
+    private readonly CompanionCards companionCards;
+    private string? companionError;
     private readonly DiagnosticBuffer diagnostics;
     private readonly ResilientConfigurationStore configurationStore;
     private readonly IDalamudPluginInterface pluginInterface;
@@ -115,6 +117,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             SentinelModernAppLayoutOptions.Compact.HeaderHeight);
         this.renderer = renderer;
         this.ecosystemStatus = ecosystemStatus;
+        companionCards = new CompanionCards(OpenCompanion);
         this.diagnostics = diagnostics;
         this.configurationStore = configurationStore;
         this.pluginInterface = pluginInterface;
@@ -536,25 +539,37 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     private void DrawPlugins()
     {
         ecosystemStatus.Refresh();
-        var statuses = ecosystemStatus.Snapshot;
-        var summary = SentinelEcosystemRegistry.Summarize(statuses);
         SentinelModernUi.SectionHeader("SENTINEL ECOSYSTEM");
-        DrawMutedText(summary.Description);
-        ImGui.Spacing();
+        companionCards.Draw(ecosystemStatus.Snapshot, ecosystemStatus.Current, ControlScale);
+        if (companionError != null) ImGui.TextWrapped(companionError);
+        DrawMutedText(ecosystemStatus.StateDescription);
+    }
 
-        foreach (var status in statuses)
+    private void OpenCompanion(SentinelPluginStatus status)
+    {
+        companionError = null;
+        try
         {
-            var loaded = status.State == SentinelCompanionState.Enabled;
-            var label = loaded ? "LOADED" : status.State == SentinelCompanionState.InstalledDisabled ? "DISABLED" : "NOT INSTALLED";
-            SentinelStatusCard.Draw(status.Definition.InternalName, status.Definition.DisplayName, label,
-                loaded ? SentinelCardTone.Enabled : SentinelCardTone.Neutral, ControlScale,
-                status.Definition.Description, status.Version is null ? null : [$"Installed version: v{status.Version}",
-                    loaded ? "Loaded / readiness not queried" : "Installed / not loaded"]);
+            if (status.State != SentinelCompanionState.Enabled)
+            {
+                pluginInterface.OpenPluginInstallerTo(searchText: status.Definition.DisplayName);
+                return;
+            }
+            // Recheck on click so a reload cannot route the action to a stale plugin object.
+            var current = pluginInterface.InstalledPlugins.FirstOrDefault(p => p.IsLoaded &&
+                string.Equals(p.InternalName, status.Definition.InternalName, StringComparison.OrdinalIgnoreCase));
+            if (current != null && status.HasConfigUi && current.HasConfigUi) current.OpenConfigUi();
+            else if (current != null && !status.HasConfigUi && current.HasMainUi) current.OpenMainUi();
+            else
+            {
+                companionError = "The companion changed while opening it. Please try again.";
+                ecosystemStatus.Refresh(force: true);
+            }
         }
-
-        ImGui.Spacing();
-        DrawMutedText("These plugins are optional companions. Sentinel HUD remains fully usable when any or all of them are absent.");
-        DrawMutedText($"Status source: {ecosystemStatus.StateDescription}");
+        catch (Exception)
+        {
+            companionError = "The companion window could not be opened.";
+        }
     }
 
     public void Dispose()

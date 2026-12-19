@@ -1,3 +1,7 @@
+# 0.8.10.3
+
+Show all 15 optional Sentinel companions with shared status cards, manual window shortcuts and explicit unknown state during discovery failures. Upgrade the three pinned SentinelCore libraries to 0.6.1.1.
+
 # 0.8.10.1 - Optional Sentinel Goals readout
 
 - Enable pinned progress in General and share pins from Sentinel Goals. The passive readout stays hidden by default, follows HUD visibility, scale and opacity, and uses the existing clipped background layer.

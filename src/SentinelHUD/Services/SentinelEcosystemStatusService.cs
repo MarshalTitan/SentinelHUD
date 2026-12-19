@@ -11,7 +11,7 @@ public sealed class SentinelEcosystemStatusService : IDisposable
     private readonly DiagnosticBuffer diagnostics;
     private IReadOnlyList<SentinelPluginStatus> snapshot =
         SentinelEcosystemRegistry.Resolve(Array.Empty<SentinelPluginObservation>());
-    private DateTime nextRefreshUtc = DateTime.MinValue;
+    private long nextRefresh;
     private string? lastFailureMessage;
     private bool disposed;
 
@@ -27,29 +27,35 @@ public sealed class SentinelEcosystemStatusService : IDisposable
 
     public IReadOnlyList<SentinelPluginStatus> Snapshot => snapshot;
 
+    public bool Current { get; private set; }
+
     public string StateDescription { get; private set; } = "Waiting for the first Dalamud plugin snapshot.";
 
     public void Refresh(bool force = false)
     {
-        if (disposed || !force && DateTime.UtcNow < nextRefreshUtc)
+        if (disposed || !force && Environment.TickCount64 < Volatile.Read(ref nextRefresh))
             return;
 
-        nextRefreshUtc = DateTime.UtcNow + RefreshInterval;
+        Volatile.Write(ref nextRefresh, Environment.TickCount64 + (long)RefreshInterval.TotalMilliseconds);
         try
         {
             var observed = pluginInterface.InstalledPlugins.Select(plugin =>
                 new SentinelPluginObservation(
                     plugin.InternalName,
                     plugin.IsLoaded,
-                    plugin.Version.ToString()));
+                    plugin.Version.ToString(),
+                    plugin.IsLoaded && plugin.HasConfigUi,
+                    plugin.IsLoaded && plugin.HasMainUi));
             snapshot = SentinelEcosystemRegistry.Resolve(observed);
             var summary = SentinelEcosystemRegistry.Summarize(snapshot);
             StateDescription = $"Dalamud plugin snapshot ready: {summary.Enabled} enabled, {summary.Disabled} disabled, {summary.Total - summary.Installed} not installed.";
+            Current = true;
             lastFailureMessage = null;
         }
         catch (Exception exception)
         {
-            StateDescription = "Dalamud plugin snapshot temporarily unavailable; the last successful state is retained.";
+            Current = false;
+            StateDescription = "Plugin discovery is temporarily unavailable. Retrying automatically.";
             if (!string.Equals(lastFailureMessage, exception.Message, StringComparison.Ordinal))
             {
                 lastFailureMessage = exception.Message;
@@ -67,5 +73,5 @@ public sealed class SentinelEcosystemStatusService : IDisposable
     }
 
     private void OnActivePluginsChanged(IActivePluginsChangedEventArgs _)
-        => nextRefreshUtc = DateTime.MinValue;
+        => Volatile.Write(ref nextRefresh, 0);
 }

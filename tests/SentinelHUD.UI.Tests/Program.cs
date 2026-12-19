@@ -36,6 +36,7 @@ internal static class Program
             Test("arc upper totals, lower values and independent text scaling", TestArcResourceText);
             Test("arc islands pass empty space through and preserve bar clicks", TestArcInputs);
             Test("currency compact/full layouts wrap at narrow widths", TestCurrencyLayouts);
+            Test("optional companion cards, discovery changes and actions", CompanionCardTests.Run);
             Test("opt-in goal pins are bounded and reset when unavailable", TestGoalPins);
             Test("native omen ABI memory validation and colour restoration", EncounterInteropTests.Memory);
             Test("Splatoon public API mapping, lifetime and scoped removal", EncounterInteropTests.SplatoonContract);
@@ -46,7 +47,7 @@ internal static class Program
             Test("full-screen helper canvases cannot hide lower arc or input", NativeUiRenderingTests.HelperCanvas);
             Test("Obsidian defaults, configuration migration and theme round trips", TestThemes);
             Test("Dalamud JSON save/reload preserves disabled currencies, empty selection and custom order", CurrencyConfigPersistenceTests.Run);
-            Console.WriteLine($"{passed}/20 HUD UI and configuration test groups passed.");
+            Console.WriteLine($"{passed}/22 HUD UI and configuration test groups passed.");
             return 0;
         }
         catch (Exception exception)
@@ -95,7 +96,7 @@ internal static class Program
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private static unsafe void InContext(Action run)
+    internal static unsafe void InContext(Action run)
     {
         var context = ImGui.CreateContext();
         try

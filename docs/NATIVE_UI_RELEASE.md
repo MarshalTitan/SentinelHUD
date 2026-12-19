@@ -1,15 +1,5 @@
-# Sentinel HUD 0.8.10.2
+# Sentinel HUD 0.8.10.3
 
-The Dalamud installer and the packaged plugin now use the same Obsidian shield icon. This update preserves your settings and existing plugin behavior.
+The Plugins page now shows all 15 optional Sentinel companions. Loaded rows are emerald. Disabled and missing rows stay neutral. Discovery refreshes after plugin changes. Choose **Open settings**, **Open** or **Installer** to review an entry. Operational readiness remains separate from load state.
 
----
-
-# Sentinel HUD 0.8.10.0
-
-Modern 3 Obsidian is the default for new installations. Existing Classic and Modern 2 choices stay in place. Use Appearance to switch themes and adjust Obsidian text size, sidebar labels and reduced motion.
-
-General now groups the global controls, module shortcuts and live interaction mode into cards. Select an element to configure it, or use the page selector under HUD Elements and Awareness. Use the header to adjust opacity, minimize or restore the window.
-
-HUD opacity controls now show the actual percentage. The configuration still stores the same fractions. HUD layouts, colours, camera settings, visibility rules and actor interactions are unchanged.
-
-This version uses SentinelCore 0.5.1.1. No companion plugin is required.
+The update uses SentinelCore 0.6.1.1. Existing HUD layouts, gameplay behavior, themes, opacity and the Obsidian installer shield are preserved.

@@ -15,12 +15,16 @@ public sealed record SentinelPluginDefinition(
 public readonly record struct SentinelPluginObservation(
     string InternalName,
     bool IsLoaded,
-    string? Version);
+    string? Version,
+    bool HasConfigUi = false,
+    bool HasMainUi = false);
 
 public sealed record SentinelPluginStatus(
     SentinelPluginDefinition Definition,
     SentinelCompanionState State,
-    string? Version);
+    string? Version,
+    bool HasConfigUi = false,
+    bool HasMainUi = false);
 
 public readonly record struct SentinelEcosystemSummary(
     int Total,
@@ -59,6 +63,17 @@ public static class SentinelEcosystemRegistry
             "Sentinel Profiles",
             "SentinelProfiles",
             "Manual plugin profile switching."),
+        new("Sentinel Hub", "SentinelHub", "Shared dashboard, treasure maps and readiness."),
+        new("Sentinel Train", "SentinelTrain", "Hunt train riding and A-rank reports."),
+        new("Sentinel Leves", "SentinelLeves", "Selected battleleves and turn-ins."),
+        new("Sentinel Scheduler", "SentinelScheduler", "Fishing windows and supervised sessions."),
+        new("Sentinel Rewind", "SentinelRewind", "Local performance and event history."),
+        new("Sentinel Duo", "SentinelDuo", "Shared progress and activities."),
+        new("Sentinel Goals", "SentinelGoals", "Personal goals and optional pinned progress on this HUD."),
+        new("Sentinel Inventory", "SentinelInventory", "Storage search and supply checks."),
+        new("Sentinel Spoils", "SentinelSpoils", "Treasure sessions, loot and party shares."),
+        new("Sentinel Farms", "SentinelFarms", "Repeated duty clears and reward tracking."),
+        new("Sentinel Reset", "SentinelReset", "Daily and weekly task checklists."),
     ];
 
     public static IReadOnlyList<SentinelPluginDefinition> Plugins => Entries;
@@ -89,7 +104,8 @@ public static class SentinelEcosystemRegistry
                 observed.IsLoaded
                     ? SentinelCompanionState.Enabled
                     : SentinelCompanionState.InstalledDisabled,
-                string.IsNullOrWhiteSpace(observed.Version) ? null : observed.Version);
+                string.IsNullOrWhiteSpace(observed.Version) ? null : observed.Version,
+                observed.HasConfigUi, observed.HasMainUi);
         }).ToArray();
     }
 

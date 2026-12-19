@@ -201,7 +201,11 @@ static void TestModernNavigationState()
 
 static void TestSentinelEcosystemRegistry()
 {
-    Equal(4, SentinelEcosystemRegistry.Plugins.Count);
+    Equal(15, SentinelEcosystemRegistry.Plugins.Count);
+    Equal(15, SentinelEcosystemRegistry.Plugins.Select(p => p.InternalName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    foreach (var name in new[] { "SentinelTrain", "SentinelLeves", "SentinelScheduler", "SentinelHub", "SentinelRewind",
+        "SentinelGoals", "SentinelDuo", "SentinelInventory", "SentinelSpoils", "SentinelFarms", "SentinelReset" })
+        True(SentinelEcosystemRegistry.Plugins.Any(p => p.InternalName == name));
     True(SentinelEcosystemRegistry.Plugins.Any(plugin => plugin.InternalName == "SRankSentinel"));
     True(SentinelEcosystemRegistry.Plugins.All(plugin => plugin.InternalName != "PvPSentinel"));
     True(SentinelEcosystemRegistry.Plugins.All(plugin => plugin.InternalName != "SentinelHUD"));
@@ -220,11 +224,19 @@ static void TestSentinelEcosystemRegistry()
     Equal(SentinelCompanionState.NotInstalled, statuses.Single(status => status.Definition.InternalName == "ClassySentinel").State);
 
     var summary = SentinelEcosystemRegistry.Summarize(statuses);
-    Equal(4, summary.Total);
+    Equal(15, summary.Total);
     Equal(2, summary.Installed);
     Equal(1, summary.Enabled);
     Equal(1, summary.Disabled);
-    Equal("1 Sentinel plugin enabled · 1 installed but disabled · 2 not installed", summary.Description);
+    Equal("1 Sentinel plugin enabled · 1 installed but disabled · 13 not installed", summary.Description);
+
+    var afterReload = SentinelEcosystemRegistry.Resolve(
+        [new("sentinelGoals", false, "v1"), new("SentinelGoals", true, "v2", true, true)]);
+    var goals = afterReload.Single(s => s.Definition.InternalName == "SentinelGoals");
+    True(goals.State == SentinelCompanionState.Enabled && goals.HasConfigUi && goals.HasMainUi);
+    Equal("v2", goals.Version);
+    Equal(1, SentinelEcosystemRegistry.Summarize(afterReload).Installed);
+    Equal(0, SentinelEcosystemRegistry.Summarize(SentinelEcosystemRegistry.Resolve([])).Installed);
 
     var allEnabled = SentinelEcosystemRegistry.Resolve(
         SentinelEcosystemRegistry.Plugins.Select(plugin =>

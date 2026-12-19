@@ -158,7 +158,7 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         diagnostics.Information($"{identity.DiagnosticPrefix} loaded with configuration schema {configuration.Current.Version}.");
-        logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.5.1.1 pinned at 0900fafbf2caef3ed7ea4178ae0ca53d4258c299.");
+        logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.6.1.1 pinned at 386c738d966c6cd88028969f64eda27bc062eaa5.");
     }
 
     public void Dispose()
