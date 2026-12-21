@@ -149,7 +149,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         activeClassicStyleScope = null;
         modernStyle.Pop();
         PopObsidian();
-        var theme = configuration.Current.Appearance.ConfigurationTheme;
+        var theme = (ConfigurationWindowTheme)Appearance.Resolve((int)configuration.Current.Appearance.ConfigurationTheme);
         obsidianActive = theme == ConfigurationWindowTheme.Obsidian;
         modernThemeActive = obsidianActive || theme == ConfigurationWindowTheme.SentinelModern;
         if (!modernThemeActive && modernWindowState.IsMinimized)
@@ -366,7 +366,10 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                 "Use Classic Theme",
                 new Vector2(190f * ImGuiHelpers.GlobalScale, 0f),
                 ImGuiHelpers.GlobalScale))
+        {
+            Appearance.ChooseLocal((int)ConfigurationWindowTheme.Classic);
             Update(c => c.Appearance.ConfigurationTheme = ConfigurationWindowTheme.Classic);
+        }
     }
 
     private void DrawModernGeneral()

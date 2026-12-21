@@ -198,7 +198,7 @@ public sealed partial class ConfigurationWindow
 
     private void DrawThemeSelector()
     {
-        var theme = (int)configuration.Current.Appearance.ConfigurationTheme;
+        var theme = Appearance.Resolve((int)configuration.Current.Appearance.ConfigurationTheme);
         if (!ObsidianStyle.SelectTheme(ref theme))
             return;
         Update(c => c.Appearance.ConfigurationTheme = (ConfigurationWindowTheme)theme);

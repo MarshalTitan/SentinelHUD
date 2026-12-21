@@ -147,6 +147,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         lifetime.Add(() => CommandManager.RemoveHandler(CommandName));
 
+        lifetime.Add(SentinelCore.UI.Appearance.Attach(PluginInterface, "SentinelHUD"));
         PluginInterface.UiBuilder.Draw += Draw;
         PluginInterface.UiBuilder.OpenConfigUi += OpenConfiguration;
         PluginInterface.UiBuilder.OpenMainUi += OpenConfiguration;

@@ -167,7 +167,7 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
     {
         var selected = selectedKind == region.Kind;
         var colour = selected || activeOrHovered
-            ? ImGui.ColorConvertFloat4ToU32(configuration.Current.Appearance.ConfigurationTheme == ConfigurationWindowTheme.Obsidian
+            ? ImGui.ColorConvertFloat4ToU32(Appearance.Resolve((int)configuration.Current.Appearance.ConfigurationTheme) == Obsidian.Theme
                 ? Obsidian.Color(Obsidian.Mint) : SentinelPalette.HeaderGold)
             : 0x88909090;
         var drawList = ImGui.GetForegroundDrawList();

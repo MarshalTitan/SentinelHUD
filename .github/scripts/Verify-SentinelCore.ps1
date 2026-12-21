@@ -1,8 +1,8 @@
 param(
-    [string]$ExpectedCommit = '386c738d966c6cd88028969f64eda27bc062eaa5',
-    [string]$ExpectedTag = 'v0.6.1.1',
-    [string]$ExpectedPackageVersion = '0.6.1.1',
-    [string]$ExpectedUiPackageHash = '9f0eb97954434e5cb2905ac68ca06671cc49ab16f1f2aa3bc18e8b31d24e03c6'
+    [string]$ExpectedCommit = 'cf59b68f9dd55ffbfe47cf24669a1291aec36e8e',
+    [string]$ExpectedTag = 'v0.8.0.1',
+    [string]$ExpectedPackageVersion = '0.8.0.1',
+    [string]$ExpectedUiPackageHash = '98a9f6f8b871a7c4821a344f2893cb5b3f5c68bf4a7ddd276460971d623a9804'
 )
 
 $ErrorActionPreference = 'Stop'

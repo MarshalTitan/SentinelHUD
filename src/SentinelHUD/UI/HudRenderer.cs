@@ -198,7 +198,7 @@ public sealed class HudRenderer
     private void DrawGameplay()
     {
         var config = configuration.Current;
-        obsidian = config.Appearance.ConfigurationTheme == ConfigurationWindowTheme.Obsidian;
+        obsidian = Appearance.Resolve((int)config.Appearance.ConfigurationTheme) == Obsidian.Theme;
         headingColour = obsidian ? Obsidian.Color(Obsidian.Mint) : SentinelPalette.HeaderGold;
         actorInteractions.BeginFrame();
         hudEditor.BeginFrame();
