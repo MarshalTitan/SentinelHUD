@@ -1355,6 +1355,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             ref selectedLayoutModule,
             ModuleNames);
         var kind = (HudModuleKind)selectedLayoutModule;
+        DrawLayoutLibrary(config,kind);
         if (DrawActionButton("Reset selected module"))
             renderer.ResetModuleLayout(kind);
         SameLineIfActionFits("Reset complete HUD layout");

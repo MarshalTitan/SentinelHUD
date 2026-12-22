@@ -1,5 +1,14 @@
 # Sentinel HUD
 
+## Layout library · 0.8.11.0
+
+Open **HUD Elements → Layout** (Classic uses **Layout**). Save your current HUD, then choose a layout to load, replace, duplicate under a new name or assign. You can assign the current job or role, PvE or PvP, crafting or gathering. Turn on automatic switching to capture the current layout as a fallback. Changes apply on a job or mode transition while locked. A mode-specific job or role wins, then a general job, role or mode. Returning to an unmatched context restores the fallback. Save edits you want to keep before switching jobs.
+
+The eight panel positions, sizes, visibility, arc style, opacity and movement preferences are independent of targeting, camera controls, game settings and native-window priority. Lock a panel to prevent editor dragging or resizing. Panels with the same nonzero group move together while visible and unlocked. Overlap is advisory. The sample preview shows relative bounds with synthetic values. Clipboard imports are validated and previewed before use. The accessibility preset increases scale, contrast and arc text size. Resize grips can also be enlarged.
+
+Hub can back up the current panel settings without saved names. Profiles and Classy can restore a captured layout while the editor is locked. Saved names, associations, other plugin settings and private data are excluded from the transfer. No companion is required for local use. Test switching, panel drag and native menu overlap in game after updating.
+
+
 Gameplay overlays now respect native FFXIV windows through overlap-only clipping. **General > Respect Native Windows** defaults On; configuration remains a normal plugin window. See [native window behavior, diagnostics and live checks](docs/NATIVE_UI_OCCLUSION.md).
 
 Sentinel HUD is a modular Dalamud enhancement layer for the normal FFXIV HUD. It provides compact player, target, focus-target and target-of-target panels whose modules and individual fields can be enabled independently. It does not attempt to replace the full native HUD.

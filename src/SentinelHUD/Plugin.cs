@@ -16,7 +16,7 @@ using SentinelHUD.UI;
 
 namespace SentinelHUD;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed partial class Plugin : IDalamudPlugin
 {
     private const string CommandName = "/shud";
 
@@ -138,6 +138,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(configurationWindow);
         lifetime.Add(() => windows.RemoveAllWindows());
 
+        RegisterLayouts();
         Framework.Update += OnFrameworkUpdate;
         lifetime.Add(() => Framework.Update -= OnFrameworkUpdate);
 
@@ -181,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         diagnostics.Information($"{identity.DiagnosticPrefix} loaded with configuration schema {configuration.Current.Version}.");
-        logger.Information($"{identity.DiagnosticPrefix} loaded. Sentinel Core v0.6.1.1 pinned at 386c738d966c6cd88028969f64eda27bc062eaa5.");
+        logger.Information($"{identity.DiagnosticPrefix} loaded. Shared layout support enabled.");
     }
 
     public void Dispose()
@@ -212,6 +213,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
+            CheckLayout();
             hudRenderer.UpdateGameState();
         }
         catch (Exception exception)

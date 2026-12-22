@@ -13,7 +13,8 @@ namespace SentinelHUD.UI;
 public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Configuration> configuration)
 {
     private const int MaximumRegions = 8;
-    private const float ResizeHandleSize = 12f;
+    private readonly List<EditRegion> group = new(MaximumRegions);
+    private float ResizeHandleSize => configuration.Current.Layouts.Grip;
     private static readonly string[] WindowNames = Enumerable.Range(0, MaximumRegions)
         .Select(index => $"HUD editor {index}##SentinelHUD-Editor-{index}")
         .ToArray();
@@ -51,6 +52,12 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
         for (var index = 0; index < regions.Count; index++)
         {
             var region = regions[index];
+            if(GetModule(configuration.Current,region.Kind).FixedPosition)
+            {
+                if(activeKind==region.Kind)activeKind=null;
+                DrawAffordances(region,false);
+                continue;
+            }
             var pieces = partition.Split(region.Minimum, region.Maximum, nativeUi);
             var hovered = false;
             for (var part = 0; part < pieces.Count; part++)
@@ -93,6 +100,14 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
 
                 if (!blocked && ImGui.IsItemActivated())
                 {
+                    group.Clear();
+                    var id=GetModule(configuration.Current,region.Kind).MoveGroup;
+                    foreach(var other in regions)
+                    {
+                        var item=GetModule(configuration.Current,other.Kind);
+                        if(!item.FixedPosition && (other.Kind==region.Kind || id!=0 && item.MoveGroup==id))
+                            group.Add(other);
+                    }
                     selectedKind = region.Kind;
                     activeKind = region.Kind;
                     resizeEdges = hoveredEdges;
@@ -150,17 +165,23 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
             return;
         }
 
-        var desired = dragStartPosition + delta;
-        var reachable = LayoutPolicy.KeepReachable(desired,
-            viewport.WorkPos, viewport.WorkSize, dragStartSize);
-        var normalized = LayoutPolicy.ToNormalizedPosition(reachable,
-            viewport.WorkPos, viewport.WorkSize, dragStartSize);
+        var book=configuration.Current.Layouts;
+        if(book.Snap)
+            delta=LayoutBook.SnapToGrid(dragStartPosition+delta,viewport.WorkPos,book.Grid)-dragStartPosition;
+        foreach(var peer in group)
+            delta=LayoutBook.ClampGroupDelta(delta,peer.Minimum,peer.Maximum,viewport.WorkPos,viewport.WorkSize);
         configuration.Update(config =>
         {
-            var layout = GetModule(config, region.Kind).Layout;
-            layout.AnchorX = normalized.AnchorX;
-            layout.AnchorY = normalized.AnchorY;
-        }, TimeSpan.FromMilliseconds(650));
+            foreach(var peer in group)
+            {
+                var m=GetModule(config,peer.Kind);
+                if(m.FixedPosition)continue;
+                var layout=LayoutPolicy.ToNormalizedPosition(peer.Minimum+delta,
+                    viewport.WorkPos,viewport.WorkSize,peer.Maximum-peer.Minimum);
+                m.Layout.AnchorX=layout.AnchorX;
+                m.Layout.AnchorY=layout.AnchorY;
+            }
+        },TimeSpan.FromMilliseconds(650));
     }
 
     private void DrawAffordances(EditRegion region, bool activeOrHovered)
@@ -169,8 +190,29 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
         var colour = selected || activeOrHovered
             ? ImGui.ColorConvertFloat4ToU32(Appearance.Resolve((int)configuration.Current.Appearance.ConfigurationTheme) == Obsidian.Theme
                 ? Obsidian.Color(Obsidian.Mint) : SentinelPalette.HeaderGold)
-            : 0x88909090;
+            : ImGui.GetColorU32(ImGuiCol.TextDisabled);
         var drawList = ImGui.GetForegroundDrawList();
+        var collision=false;
+        foreach(var peer in regions)
+            if(peer.Kind!=region.Kind && LayoutBook.Collision(region.Minimum, region.Maximum, peer.Minimum,peer.Maximum))
+                collision=true;
+        var fixedPanel=GetModule(configuration.Current,region.Kind).FixedPosition;
+        if(collision)colour=ImGui.ColorConvertFloat4ToU32(Obsidian.Color(Obsidian.Gold));
+        if(activeOrHovered && configuration.Current.Layouts.Guides)
+        {
+            var view=ImGui.GetMainViewport();
+            var center=(region.Minimum+region.Maximum)/2;
+            var mid=view.WorkPos+view.WorkSize/2;
+            drawList.AddLine(new(mid.X,view.WorkPos.Y),new(mid.X,view.WorkPos.Y+view.WorkSize.Y),colour);
+            drawList.AddLine(new(view.WorkPos.X,mid.Y),new(view.WorkPos.X+view.WorkSize.X,mid.Y),colour);
+            foreach(var peer in regions)
+            {
+                if(peer.Kind==region.Kind)continue;
+                var pc=(peer.Minimum+peer.Maximum)/2;
+                if(MathF.Abs(pc.X-center.X)<4)drawList.AddLine(new(pc.X,center.Y),pc,colour,2);
+                if(MathF.Abs(pc.Y-center.Y)<4)drawList.AddLine(new(center.X,pc.Y),pc,colour,2);
+            }
+        }
         drawList.AddRect(region.Minimum, region.Maximum, colour, 3f,
             ImDrawFlags.None, selected ? 2f : 1f);
         drawList.AddRectFilled(
@@ -185,10 +227,11 @@ public sealed class HudEditorInteractionRenderer(ConfigurationCoordinator<Config
             1f);
         drawList.AddTriangleFilled(region.Maximum - new Vector2(11f, 2f),
             region.Maximum - new Vector2(2f, 11f), region.Maximum - new Vector2(2f, 2f), colour);
-        drawList.AddText(region.Minimum + new Vector2(5f, 3f), colour, Labels[(int)region.Kind]);
+        drawList.AddText(region.Minimum + new Vector2(5f, 3f), colour, Labels[(int)region.Kind]+
+            (fixedPanel?" · Locked":"")+(collision?" · Overlap":""));
     }
 
-    private static EditorResizeEdges GetResizeEdges(EditRegion region, Vector2 mouse)
+    private EditorResizeEdges GetResizeEdges(EditRegion region, Vector2 mouse)
     {
         var edges = EditorResizeEdges.None;
         if (mouse.X <= region.Minimum.X + ResizeHandleSize)

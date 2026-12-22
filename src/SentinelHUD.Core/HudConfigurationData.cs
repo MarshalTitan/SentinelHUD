@@ -161,6 +161,8 @@ public abstract class HudModuleConfiguration
     public HudNumberFormat NumberFormat { get; set; } = HudNumberFormat.Full;
     public bool BorderEnabled { get; set; } = true;
     public float BorderOpacity { get; set; } = 0.72f;
+    public bool FixedPosition { get; set; }
+    public int MoveGroup { get; set; }
     public ModuleLayoutConfiguration Layout { get; set; } = new();
 }
 
@@ -433,6 +435,7 @@ public class HudConfigurationData
 
     public int Version { get; set; } = CurrentVersion;
     public bool Enabled { get; set; } = true;
+    public LayoutBook Layouts { get; set; } = new();
     public bool Locked { get; set; } = true;
     public float GlobalScale { get; set; } = 1f;
     public float GlobalOpacity { get; set; } = 1f;
@@ -541,6 +544,7 @@ public static class HudConfigurationMigrator
         configuration.TargetOfTarget ??= HudConfigurationDefaults.CreateTargetOfTarget();
         configuration.TargetingMeCounter ??= HudConfigurationDefaults.CreateTargetingMeCounter();
         configuration.SelfHighlight ??= new SelfHighlightConfiguration();
+        (configuration.Layouts ??= new()).Normalize();
         configuration.PlayerPositionMarker ??= new PlayerPositionMarkerConfiguration();
         configuration.Camera ??= new ExtendedCameraZoomConfiguration();
         configuration.EncounterAwareness ??= new EncounterAwarenessConfiguration();
@@ -711,6 +715,7 @@ public static class HudConfigurationMigrator
 
     private static void NormalizeModule(HudModuleConfiguration module, ModuleLayoutConfiguration fallback)
     {
+        module.MoveGroup = Math.Clamp(module.MoveGroup, 0, 8);
         module.Layout ??= new ModuleLayoutConfiguration
         {
             AnchorX = fallback.AnchorX,

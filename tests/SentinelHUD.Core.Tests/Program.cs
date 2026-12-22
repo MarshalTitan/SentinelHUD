@@ -7,6 +7,8 @@ using System.Globalization;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("HUD layout snapshots validate, persist and isolate native settings", LayoutTests.RoundTrip),
+    ("HUD role, PvP precedence, grid and grouped movement", LayoutTests.Selection),
     ("Hub status reports panel activity and configuration without identity or balances", () =>
     {
         var settings = new HudConfigurationData();
