@@ -49,7 +49,7 @@ internal static class Program
             Test("full-screen helper canvases cannot hide lower arc or input", NativeUiRenderingTests.HelperCanvas);
             Test("Obsidian defaults, configuration migration and theme round trips", TestThemes);
             Test("Dalamud JSON save/reload preserves disabled currencies, empty selection and custom order", CurrencyConfigPersistenceTests.Run);
-            Console.WriteLine($"{passed}/23 HUD UI and configuration test groups passed.");
+            Console.WriteLine($"{passed} HUD UI and configuration test groups passed.");
             return 0;
         }
         catch (Exception exception)
