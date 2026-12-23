@@ -119,7 +119,7 @@ public sealed class GoalTrackerBook
             {
                 if (f.Name=="PerCharacter") continue;
                 if (!next.ContainsKey(f.Name)) return null;
-                next[f.Name]=f.Value.Clone();
+                next[f.Name]=System.Text.Json.Nodes.JsonNode.Parse(f.Value.GetRawText());
             }
             var value=next.Deserialize<GoalTrackerOptions>(Strict);
             if (value?.Valid()!=true) return null;
