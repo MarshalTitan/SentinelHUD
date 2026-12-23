@@ -31,9 +31,11 @@ public sealed record Placement(float X, float Y, float Width, float Height, floa
 
 public sealed record HudLayout(int Schema, float Scale, float Opacity, Placement[] Elements)
 {
+    // Unset on legacy snapshots. Loading one preserves the user's current tracker.
+    public GoalTrackerOptions? Tracker { get; init; }
     private static readonly JsonSerializerOptions Format = new()
     {
-        MaxDepth=6, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
+        MaxDepth=6, AllowDuplicateProperties=false, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters=true
     };
     public static HudModuleConfiguration Module(HudConfigurationData c, int i) => i switch
@@ -42,11 +44,12 @@ public sealed record HudLayout(int Schema, float Scale, float Opacity, Placement
         5=>c.PlayerCast, 6=>c.TargetCast, 7=>c.CurrencyTracker, _=>throw new ArgumentOutOfRangeException(nameof(i))
     };
     public static HudLayout Capture(HudConfigurationData data) =>
-        new(1,data.GlobalScale,data.GlobalOpacity,Enumerable.Range(0,8).Select(i=>Placement.Read(Module(data,i))).ToArray());
+        new(1,data.GlobalScale,data.GlobalOpacity,Enumerable.Range(0,8).Select(i=>Placement.Read(Module(data,i))).ToArray())
+            { Tracker=data.Tracker.Current() with { } };
     public string Encode() => JsonSerializer.Serialize(this,Format);
     public bool Valid()
     {
-        if(Schema!=1 || Scale is not (>= .65f and <= 1.75f) || Opacity is not (>= .2f and <= 1)
+        if(Tracker?.Valid()==false || Schema!=1 || Scale is not (>= .65f and <= 1.75f) || Opacity is not (>= .2f and <= 1)
             || Elements is not {Length:8})return false;
         for(int i=0;i<8;i++)if(Elements[i]?.Valid(i)!=true)return false;
         return true;
@@ -65,6 +68,7 @@ public sealed record HudLayout(int Schema, float Scale, float Opacity, Placement
     {
         if(!Valid())return false;
         data.GlobalScale=Scale; data.GlobalOpacity=Opacity;
+        if (Tracker != null) data.Tracker.Use(Tracker);
         for(int i=0;i<8;i++)Elements[i].Apply(Module(data,i));
         return true;
     }
@@ -139,6 +143,11 @@ public static class LayoutPreferences
             map["Style"+i]=(int)p.Style+2*(int)p.Orientation;
             map["Flags"+i]=(p.Visible?1:0)+(p.Fixed?2:0)+(p.Border?4:0);
         }
+        var t=c.Tracker.Current();
+        map["GoalsX"]=t.X; map["GoalsY"]=t.Y; map["GoalsScale"]=t.Scale; map["GoalsText"]=t.TextSize;
+        map["GoalsOpacity"]=t.Opacity; map["GoalsRows"]=t.Maximum;
+        map["GoalsFlags"]=(t.Enabled?1:0)|(t.Locked?2:0)|(t.Background?4:0)|(t.Border?8:0)|
+            (t.Names?16:0)|(t.Progress?32:0)|(t.Daily?64:0)|(t.Bars?128:0)|(t.Compact?256:0);
         return JsonSerializer.Serialize(map);
     }
 
@@ -148,7 +157,7 @@ public static class LayoutPreferences
         try
         {
             var d=JsonSerializer.Deserialize<Dictionary<string,float>>(data);
-            if(d==null||d.Count!=95||d["Schema"]!=1)return false;
+            if(d==null||d.Count is not (95 or 102)||d["Schema"]!=1)return false;
             int Int(string key,int min,int max)
             {
                 var f=d[key];
@@ -166,7 +175,16 @@ public static class LayoutPreferences
                     (HudBarStyle)(style%2),(ArcOrientation)(style/2),d["Arc"+i],d["Text"+i],(flags&1)!=0,
                     (flags&2)!=0,Int("Group"+i,0,8),(flags&4)!=0);
             }
-            var layout=new HudLayout(1,d["Scale"],d["Opacity"],placements);
+            GoalTrackerOptions? tracker=null;
+            if(d.Count==102)
+            {
+                int flags=Int("GoalsFlags",0,511);
+                tracker=new() { X=d["GoalsX"],Y=d["GoalsY"],Scale=d["GoalsScale"],TextSize=d["GoalsText"],
+                    Opacity=d["GoalsOpacity"],Maximum=Int("GoalsRows",1,10),Enabled=(flags&1)!=0,Locked=(flags&2)!=0,
+                    Background=(flags&4)!=0,Border=(flags&8)!=0,Names=(flags&16)!=0,Progress=(flags&32)!=0,
+                    Daily=(flags&64)!=0,Bars=(flags&128)!=0,Compact=(flags&256)!=0 };
+            }
+            var layout=new HudLayout(1,d["Scale"],d["Opacity"],placements) { Tracker=tracker };
             if(!layout.Valid())return false;
             if(apply)
             {

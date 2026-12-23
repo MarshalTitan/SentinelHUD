@@ -56,6 +56,8 @@ public sealed class HudRenderer
     private bool hasDiagnosticState;
 
     private readonly GoalReadout goalReadout;
+    internal void ClearGoalCache() => goalReadout.Clear();
+    private readonly Action<Vector2> moveGoals;
     private readonly PrismBarLink prism;
     public bool PrismLinked => prism.Current.HasValue;
     private PrismBarPalette? HpStyle => configuration.Current.Appearance.FollowPrismHp ? prism.Current : null;
@@ -86,6 +88,12 @@ public sealed class HudRenderer
     {
         prism = new PrismBarLink(readPrismPalette);
         goalReadout = new GoalReadout(readGoalPins);
+        moveGoals = anchor => configuration.Update(c=>
+        {
+            var t=c.Tracker.Current();
+            t.X=anchor.X;
+            t.Y=anchor.Y;
+        }, TimeSpan.FromMilliseconds(650));
         this.configuration = configuration;
         this.data = data;
         this.selfHighlight = selfHighlight;
@@ -223,7 +231,8 @@ public sealed class HudRenderer
             runtime.IsLoggedIn, runtime.IsInCombat, target);
 
         goalReadout.Draw(config, config.Enabled && !gameGui.GameUiHidden && runtime.IsLoggedIn
-            && player != null && !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51], obsidian);
+            && player != null && !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51], obsidian,
+            NativeUiOcclusion.Mask, moveGoals);
         if (!config.Enabled || gameGui.GameUiHidden)
         {
             RecordState(config);
@@ -308,6 +317,7 @@ public sealed class HudRenderer
     {
         configuration.Update(config =>
         {
+            config.Tracker.Current().ResetPosition();
             foreach (var kind in Enum.GetValues<HudModuleKind>())
                 GetModule(config, kind).Layout = GetDefaultModule(kind).Layout;
         });

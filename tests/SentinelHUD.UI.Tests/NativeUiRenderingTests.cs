@@ -118,6 +118,66 @@ internal static class NativeUiRenderingTests
         Check(mask.Blockers.Count == 0 && !mask.Contains(new Vector2(430f, 550f)), "Closing windows left a stale blocker");
     });
 
+    public static void Tracker() => Context(() =>
+    {
+        var io=ImGui.GetIO();
+        var config=new SentinelHUD.Configuration { ShowGoalPins=true };
+        var t=config.Tracker.Current();
+        var mask=new NativeUiOcclusionMask();
+        const string json="""[{"Title":"Example badge","Current":4,"Target":20,"Today":2,"Complete":false}]""";
+        var rows=GoalReadout.Decode(json);
+        Check(rows.Length==1 && GoalReadout.Decode(json.Replace("20","0")).Length==0 &&
+            GoalReadout.Decode(json.Replace("Title","Unknown")).Length==0,"Tracker payload validation failed");
+        t.Bars=true;
+        var line=GoalReadout.Describe(rows[0],t);
+        Check(line.Head=="Example badge" && line.Detail=="4 / 20 · Today +2" && line.Fraction==.2f,"Incorrect measured progress");
+        t.Names=t.Progress=t.Daily=false;
+        line=GoalReadout.Describe(rows[0],t);
+        Check(line.Head=="" && line.Detail=="" && line.Fraction==.2f,"Bar-only display leaked labels");
+        t.Names=t.Progress=t.Daily=true;
+        var tracker=new GoalReadout(()=>json);
+        void Frame(Vector2 p)
+        {
+            io.AddMousePosEvent(p.X,p.Y);
+            ImGui.NewFrame();
+            tracker.Draw(config,true,true,mask,pos=>{ t.X=pos.X; t.Y=pos.Y; });
+            ImGui.Render();
+        }
+        void Settle(Vector2 p) { for (int i=0;i<4;i++) Frame(p); }
+        Settle(new(80,80));
+        var center=tracker.Minimum+tracker.Size*.5f;
+        Settle(center);
+        Check(!io.WantCaptureMouse,"Locked readout intercepts clicks");
+        config.SetHudLock(false);
+        Settle(center);
+        Check(io.WantCaptureMouse,"Unlocked readout cannot receive a drag");
+        io.AddMouseButtonEvent(0,true); Frame(center);
+        var dest=center+new Vector2(95,80);
+        Frame(dest); io.AddMouseButtonEvent(0,false); Frame(dest);
+        Check(t.X>.55f && t.Y>.08f,"Dragging the middle did not move the tracker");
+        var before=new Vector2(t.X,t.Y);
+        mask.Add(new(dest.X-15,dest.Y-15,dest.X+15,dest.Y+15));
+        Settle(dest); Check(!io.WantCaptureMouse,"Input leaked over a native menu");
+        io.AddMouseButtonEvent(0,true); Frame(dest); Frame(center);
+        io.AddMouseButtonEvent(0,false); Frame(center);
+        Check(before==new Vector2(t.X,t.Y),"Native menu click moved the tracker");
+        mask.Clear();
+        config.SetHudLock(true);
+        Settle(dest); Check(!io.WantCaptureMouse,"Re-locking left an active input region");
+        tracker=new GoalReadout(()=>null);
+        config.Tracker.Preview(true);
+        foreach (var theme in SentinelCore.UI.ThemeSpec.BuiltIns)
+        foreach (float scale in new[]{1f,1.25f,2f})
+        {
+            using var preview=SentinelCore.UI.Appearance.Preview(theme);
+            t.Compact=scale==1; t.Scale=2; t.TextSize=1.8f;
+            io.FontGlobalScale=scale; io.DisplaySize=new(400,200); Settle(new(100,20));
+            var end=tracker.Minimum+tracker.Size;
+            Check(ImGui.GetDrawData().TotalVtxCount>0 && end.X<=400.1f && end.Y<=200.1f &&
+                !io.WantCaptureMouse,"Preview missing, outside screen or interactive");
+        }
+    });
+
     public static void Editor() => Context(() =>
     {
         using var configuration = new ConfigurationCoordinator<SentinelHUD.Configuration>(new MemoryStore(),

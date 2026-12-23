@@ -377,9 +377,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         var scale = ControlScale;
         SentinelModernUi.SectionHeader("Global HUD");
         DrawToggle("Enable Sentinel HUD", configuration.Current.Enabled, value => Update(c => c.Enabled = value));
-        if (DrawToggle("Lock HUD", configuration.Current.Locked, value => Update(c => c.Locked = value)))
+        if (DrawToggle("Lock HUD", configuration.Current.Locked, value => Update(c => c.SetHudLock(value))))
             renderer.RequestRepositionAll();
-        DrawToggle("Show pinned Sentinel Goals", configuration.Current.ShowGoalPins, value => Update(c => c.ShowGoalPins = value));
         DrawToggle("Respect Native Windows", configuration.Current.RespectNativeWindows,
             value => Update(c => c.RespectNativeWindows = value));
         DrawMutedText("Native menus cover only overlapping HUD graphics and input regions. Configuration stays a normal plugin window.");
@@ -405,6 +404,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             drawHudModeStatusControl,
             controlWidth: 130f,
             scale: scale);
+        SentinelModernUi.SectionHeader("Sentinel Goals");
+        DrawGoalTracker();
     }
 
     private void DrawHudModeStatusControl()
@@ -592,9 +593,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         var config = configuration.Current;
         DrawToggle("Enable Sentinel HUD", config.Enabled, value => Update(c => c.Enabled = value));
-        if (DrawToggle("Lock HUD", config.Locked, value => Update(c => c.Locked = value)))
+        if (DrawToggle("Lock HUD", config.Locked, value => Update(c => c.SetHudLock(value))))
             renderer.RequestRepositionAll();
-        DrawToggle("Show pinned Sentinel Goals", config.ShowGoalPins, value => Update(c => c.ShowGoalPins = value));
         DrawToggle("Respect Native Windows", config.RespectNativeWindows,
             value => Update(c => c.RespectNativeWindows = value));
 
@@ -612,6 +612,9 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         ImGui.TextWrapped(config.Locked
             ? "Gameplay mode is active. Enabled interaction regions use left-click to target and right-click for FFXIV's native actor menu; other HUD space remains click-through."
             : "Visual editing is active. Drag the panel body to move it, any edge to resize one axis, or a corner to resize width and bar height together. Actor actions are disabled.");
+        ImGui.Separator();
+        ImGui.TextUnformatted("Sentinel Goals");
+        DrawGoalTracker();
     }
 
     private void DrawPlayer()
@@ -1358,7 +1361,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         ImGui.TextWrapped("Unlock the HUD to open the visual editor. Drag the body to move, horizontal edges for width, vertical edges for bar height, or a corner for both. Text is reflowed and never stretched. The titleless origin remains identical in both modes.");
         if (DrawActionButton(config.Locked ? "Unlock HUD" : "Lock HUD"))
         {
-            Update(c => c.Locked = !c.Locked);
+            Update(c => c.SetHudLock(!c.Locked));
             renderer.RequestRepositionAll();
         }
         if (!modernThemeActive)

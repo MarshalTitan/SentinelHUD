@@ -440,6 +440,13 @@ public class HudConfigurationData
 
     public int Version { get; set; } = CurrentVersion;
     public bool Enabled { get; set; } = true;
+    public GoalTrackerBook Tracker { get; set; } = new();
+    // Retain the original serialized visibility key for pre-tracker settings files.
+    public bool ShowGoalPins
+    {
+        get => Tracker?.Default?.Enabled == true;
+        set => ((Tracker ??= new()).Default ??= new()).Enabled = value;
+    }
     public LayoutBook Layouts { get; set; } = new();
     public bool Locked { get; set; } = true;
     public float GlobalScale { get; set; } = 1f;
@@ -550,6 +557,7 @@ public static class HudConfigurationMigrator
         configuration.TargetingMeCounter ??= HudConfigurationDefaults.CreateTargetingMeCounter();
         configuration.SelfHighlight ??= new SelfHighlightConfiguration();
         (configuration.Layouts ??= new()).Normalize();
+        (configuration.Tracker ??= new()).Normalize();
         configuration.PlayerPositionMarker ??= new PlayerPositionMarkerConfiguration();
         configuration.Camera ??= new ExtendedCameraZoomConfiguration();
         configuration.EncounterAwareness ??= new EncounterAwarenessConfiguration();

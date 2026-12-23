@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using SentinelCore.UI;
@@ -119,7 +120,7 @@ public sealed partial class ConfigurationWindow
             Update(c => c.Enabled = !c.Enabled);
         if (Toggle(global, "Lock HUD", 143, config.Locked))
         {
-            Update(c => c.Locked = !c.Locked);
+            Update(c => c.SetHudLock(!c.Locked));
             renderer.RequestRepositionAll();
         }
         if (Toggle(global, "Respect native windows", 197, config.RespectNativeWindows,
@@ -152,12 +153,12 @@ public sealed partial class ConfigurationWindow
             config.Locked ? "Unrelated HUD space remains click-through. Unlock the HUD to edit it." :
             "Actor targeting is suspended while editing. Lock the HUD to finish.",
             24, 132, 20, mode.Width - 48, Obsidian.Silver);
-        var pins = page.At(0, (wide ? 103 : height + 121) + height + 186, page.Width, 125);
-        pins.Card("Sentinel Goals", ObsidianIcon.Target);
-        if (Toggle(pins, "Show pinned goals", 91, config.ShowGoalPins,
-            "Turn on sharing in Sentinel Goals under Tracking. Up to two pins appear at the top of the screen."))
-            Update(c => c.ShowGoalPins = !c.ShowGoalPins);
-        pins.Finish();
+        var y=(wide ? 103 : height + 121) + height + 186;
+        var header = page.At(0, y, page.Width, 65);
+        header.Card("Sentinel Goals", ObsidianIcon.Target);
+        page.Cursor(8, y + 80);
+        DrawGoalTracker();
+        ImGui.Dummy(new Vector2(1, 20 * page.Scale));
     }
 
     private static bool Toggle(ObsidianCanvas card, string label, float y, bool enabled, string? hint = null)

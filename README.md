@@ -27,7 +27,15 @@ Sentinel HUD is a modular Dalamud enhancement layer for the normal FFXIV HUD. It
 
 Optional **Encounter Colors / Sentinel Encounter Overlay** adds native omen tinting, a shared opt-in palette and Sentinel-owned Splatoon test drawings. All new features start Off; Splatoon remains the world-space renderer. See [setup, source boundary and in-game checks](docs/ENCOUNTER_VISUALS.md).
 
-Optional **Sentinel Goals** pins show up to two progress totals and daily gains at the top center of the HUD. In `/sgoals`, pin a goal and allow HUD sharing under **Tracking**. In `/shud`, enable **General > Show pinned goals**. The readout starts off and respects global opacity, scale, UI visibility and native-window clipping. It receives only a short local summary once per second while visible. Custom goal names stay in Goals. If sharing stops or Goals unloads, the readout disappears.
+### Achievement tracker
+
+Pin a goal in `/sgoals` and enable **Tracking → Share pins with Sentinel HUD** for this character. Under `/shud` → **General → Sentinel Goals**, enable **Show achievement tracker**. The larger **Pinned goals** window has its own toggle in Goals. Use either, both or neither.
+
+- Choose **Edit position**, drag anywhere on the tracker, then choose **Finish editing**. **Lock position** makes it click-through. The existing `/shud unlock` and `/shud lock` commands also affect the tracker. **Reset position** places it near the top centre. Grid snapping and native-window priority are respected.
+- **Preview tracker** uses marked examples when no pins are available. **Compact** puts the name and totals on one row. **Expanded** separates them. Select up to ten goals, progress bars, names, counts, daily changes, border, background, opacity, text size and scale. A saved reading is distinguished from a measured zero.
+- Normalized anchors track the usable viewport. Choose **Separate settings per character** to keep local copies. Job layouts include tracker settings, and older layouts leave the tracker unchanged. The Hub can edit or back up the same settings through `SentinelHUD.GoalTracker.v1` without receiving goal data.
+- The tracker reads a bounded local summary once per second while visible. Updated Goals provides game titles with a separate opt-in for user labels. An older provider supplies only its existing two-line text. Names and counts are never stored by HUD. The tracker hides during zoning, logout and hidden game UI.
+
 
 Current release: **0.8.13.0** · Dalamud API **15** · .NET **10**
 

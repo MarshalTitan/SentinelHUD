@@ -38,6 +38,7 @@ internal static class Program
             Test("arc islands pass empty space through and preserve bar clicks", TestArcInputs);
             Test("currency compact/full layouts wrap at narrow widths", TestCurrencyLayouts);
             Test("optional companion cards, discovery changes and actions", CompanionCardTests.Run);
+            Test("goal tracker motion, preview, native cutouts and click-through", NativeUiRenderingTests.Tracker);
             Test("opt-in goal pins are bounded and reset when unavailable", TestGoalPins);
             Test("native omen ABI memory validation and colour restoration", EncounterInteropTests.Memory);
             Test("Splatoon public API mapping, lifetime and scoped removal", EncounterInteropTests.SplatoonContract);

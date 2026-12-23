@@ -106,8 +106,11 @@ public sealed partial class Plugin : IDalamudPlugin
         var cameraZoom = lifetime.Add<IExtendedCameraZoomService>(
             new ExtendedCameraZoomService(PluginInterface, ClientState, Condition));
         Dalamud.Plugin.Ipc.ICallGateSubscriber<string>? pins = null;
+        Dalamud.Plugin.Ipc.ICallGateSubscriber<string>? namedPins = null;
         string? ReadGoalPins()
         {
+            namedPins ??= PluginInterface.GetIpcSubscriber<string>("Sentinel.SentinelGoals.Hud.v2");
+            if (namedPins.HasFunction) return namedPins.InvokeFunc();
             pins ??= PluginInterface.GetIpcSubscriber<string>("Sentinel.SentinelGoals.Hud.v1");
             return pins.HasFunction ? pins.InvokeFunc() : null;
         }
@@ -144,6 +147,7 @@ public sealed partial class Plugin : IDalamudPlugin
         windows.AddWindow(configurationWindow);
         lifetime.Add(() => windows.RemoveAllWindows());
 
+        RegisterGoalTracker();
         RegisterLayouts();
         Framework.Update += OnFrameworkUpdate;
         lifetime.Add(() => Framework.Update -= OnFrameworkUpdate);
@@ -219,6 +223,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         try
         {
+            SelectTrackerCharacter();
             CheckLayout();
             hudRenderer.UpdateGameState();
         }
@@ -276,7 +281,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void SetLocked(bool locked)
     {
-        configuration.Update(config => config.Locked = locked);
+        configuration.Update(config => config.SetHudLock(locked));
         hudRenderer.RequestRepositionAll();
         ChatGui.Print($"[Sentinel HUD] HUD {(locked ? "locked" : "unlocked for editing")}.");
     }

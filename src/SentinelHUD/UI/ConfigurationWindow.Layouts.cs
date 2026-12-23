@@ -147,6 +147,13 @@ public sealed partial class ConfigurationWindow
             draw.AddRectFilled(point,point+extent*new Vector2(.72f,1),ImGui.GetColorU32(ImGuiCol.PlotHistogram),3);
             if(ImGui.IsMouseHoveringRect(point,point+extent))ImGui.SetTooltip(ModuleNames[i]+" · 72% sample");
         }
+        if(sample.Tracker is {Enabled:true} tracker)
+        {
+            var extent=Vector2.Min(size,new Vector2(240,tracker.Compact?48:96)*tracker.Scale*sample.Scale*width/1920);
+            var point=tracker.Position(origin,size,extent);
+            draw.AddRectFilled(point,point+extent,ImGui.GetColorU32(ImGuiCol.CheckMark),3);
+            if(ImGui.IsMouseHoveringRect(point,point+extent))ImGui.SetTooltip("Sentinel Goals · tracker");
+        }
         ImGui.Dummy(size);
         ImGui.TextDisabled("Sample panel bounds · 72% fill · 16:9");
     }

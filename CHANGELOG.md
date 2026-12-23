@@ -1,3 +1,7 @@
+# 0.8.14.0
+
+Move and customize the compact achievement tracker, independently of the Goals window. Includes Hub controls, per-character settings and layout support. See [tracker instructions](docs/NATIVE_UI_RELEASE.md).
+
 # 0.8.13.0
 
 Add Prism / Liquid Crystal as an optional configuration window theme, available locally or from Sentinel Hub. The window theme works independently of the existing HP, MP and XP links to Sentinel Prism.
