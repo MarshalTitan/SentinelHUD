@@ -1,5 +1,9 @@
 # Sentinel HUD
 
+## Matching Sentinel windows · 0.8.13.0
+
+Choose **Prism / Liquid Crystal** in **/shud → Appearance → Window theme** or apply it across updated plugins in Sentinel Hub. HUD’s configuration window uses the blue and violet glass finish even without Prism installed. Your saved colours, layout and bar links stay intact. To link the bars as well, use the individual switches below.
+
 ## Prism and XP · 0.8.12.0
 
 Open **/shud → Appearance → Sentinel Prism** to link HP, MP and XP separately. Standard bars gain rounded glossy tracks and curved bars take on the selected theme's tint and highlights. Health gradients, target disposition colours and shield colours stay distinct. Each link starts off. When Prism is inactive or unavailable, HUD uses your saved colours.
@@ -25,7 +29,7 @@ Optional **Encounter Colors / Sentinel Encounter Overlay** adds native omen tint
 
 Optional **Sentinel Goals** pins show up to two progress totals and daily gains at the top center of the HUD. In `/sgoals`, pin a goal and allow HUD sharing under **Tracking**. In `/shud`, enable **General > Show pinned goals**. The readout starts off and respects global opacity, scale, UI visibility and native-window clipping. It receives only a short local summary once per second while visible. Custom goal names stay in Goals. If sharing stops or Goals unloads, the readout disappears.
 
-Current release: **0.8.12.0** · Dalamud API **15** · .NET **10**
+Current release: **0.8.13.0** · Dalamud API **15** · .NET **10**
 
 ## Modern 3 Obsidian
 

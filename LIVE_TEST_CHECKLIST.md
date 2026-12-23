@@ -1,3 +1,9 @@
+# Sentinel HUD 0.8.13.0 live checks
+
+- [ ] Select Prism / Liquid Crystal under Appearance with Prism disabled. Check the header, navigation, buttons and text. Confirm the bars keep their saved colours.
+- [ ] Switch the global theme in Hub. Apply Liquid Crystal to HUD alone, minimize, restore and reload. Check the local override and bar choices persist.
+- [ ] Link one bar with the native Liquid Crystal palette active. Change window themes and confirm the linked bar follows only the active Prism finish. Unlink and verify its saved colour returns.
+
 # Sentinel HUD 0.8.12.0 live checks
 
 - [ ] Upgrade a HUD with saved colours, layouts and custom opacities. Confirm XP and all three Prism links start off.

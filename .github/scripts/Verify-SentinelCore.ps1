@@ -1,8 +1,8 @@
 param(
-    [string]$ExpectedCommit = '3e722cb14cd21d6bb6d54fc1a49f1d8255c5f775',
-    [string]$ExpectedTag = 'v0.9.0.0',
-    [string]$ExpectedPackageVersion = '0.9.0',
-    [string]$ExpectedUiPackageHash = '35208b1eeee4224ab9d373f0921f32a16d5515cf0755071632b14f11a4c96c39'
+    [string]$ExpectedCommit = '4af93f90859349a56dd2fbac2b6893be4e61e28f',
+    [string]$ExpectedTag = 'v0.9.2.0',
+    [string]$ExpectedPackageVersion = '0.9.2',
+    [string]$ExpectedUiPackageHash = 'dfa73ac0676fb3d66ae04cb3f9f4f1ebb77fee6c81e50694b71125ea01edcf34'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,7 +24,7 @@ if ($tagCommit -ne $ExpectedCommit) {
 
 [xml]$coreProps = Get-Content -LiteralPath 'external/SentinelCore/Directory.Build.props' -Raw
 $coreVersion = [string]$coreProps.Project.PropertyGroup.PackageVersion
-if ($coreVersion -ne '0.9.0.0') {
+if ($coreVersion -ne '0.9.2.0') {
     throw "Sentinel Core package version is '$coreVersion', expected '$ExpectedPackageVersion'."
 }
 

@@ -1311,6 +1311,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                 DrawObsidianSettings();
         }
         DrawSectionHeader("Sentinel Prism");
+        if (Appearance.Caption == ThemeSpec.LiquidCrystalName)
+            DrawMutedText("Liquid Crystal styles this window. Each bar can also follow the active finish in Sentinel Prism.");
         DrawToggle("Follow Prism for HP", appearance.FollowPrismHp, value => Update(c => c.Appearance.FollowPrismHp = value));
         DrawToggle("Follow Prism for MP", appearance.FollowPrismMp, value => Update(c => c.Appearance.FollowPrismMp = value));
         DrawToggle("Follow Prism for XP", appearance.FollowPrismXp, value => Update(c => c.Appearance.FollowPrismXp = value));

@@ -1,3 +1,7 @@
+# 0.8.13.0
+
+Add Prism / Liquid Crystal as an optional configuration window theme, available locally or from Sentinel Hub. The window theme works independently of the existing HP, MP and XP links to Sentinel Prism.
+
 # 0.8.12.0
 
 Add independent Prism links for HP, MP and XP, plus an optional player experience gauge. User colours, saved layouts, health warnings, shield information and native-window clipping remain independent of the link. All new switches default off.

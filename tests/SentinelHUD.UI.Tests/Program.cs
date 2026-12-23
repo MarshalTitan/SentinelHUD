@@ -71,6 +71,35 @@ internal static class Program
         config.Appearance.FollowPrismHp = config.Appearance.FollowPrismXp = true;
         config.Player.ShowExperience = true;
         config.Appearance.Experience.Alpha = .56f;
+        var glass = ThemeSpec.LiquidCrystal;
+        Check(ThemeSpec.TryImport(glass.Export(), out var loaded) && loaded == glass,
+            "The Hub Liquid Crystal payload must round trip.");
+        InContext(() =>
+        {
+            using var shell = new SentinelModernStyleScope();
+            foreach (var saved in Enum.GetValues<ConfigurationWindowTheme>())
+            {
+                config.Appearance.ConfigurationTheme = saved;
+                using (Appearance.Preview(loaded))
+                {
+                    var choice = Appearance.Resolve((int)saved);
+                    Check(choice == Obsidian.Theme && Appearance.Caption == ThemeSpec.LiquidCrystalName,
+                        "Liquid Crystal must use the shared custom window.");
+                    ImGui.NewFrame();
+                    using (ObsidianStyle.Push(config.Design))
+                    {
+                        shell.PushAppShell(1f);
+                        ImGui.Begin("HUD appearance");
+                        Check(!ObsidianStyle.SelectTheme(ref choice), "Opening the selector changed the theme.");
+                        ImGui.End();
+                        shell.Pop();
+                    }
+                    ImGui.Render();
+                }
+                Check(Appearance.Resolve((int)saved) == (int)saved && config.Appearance.ConfigurationTheme == saved,
+                    "A shared appearance preview changed the local theme.");
+            }
+        });
         foreach (var theme in Enum.GetValues<ConfigurationWindowTheme>())
         {
             config.Appearance.ConfigurationTheme = theme;
