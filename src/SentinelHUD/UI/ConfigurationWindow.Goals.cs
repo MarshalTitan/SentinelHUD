@@ -27,7 +27,7 @@ public sealed partial class ConfigurationWindow
         ImGui.PushID("Goals.Tracker");
         try
         {
-            ToggleOption("Show achievement tracker",t.Enabled,(o,v)=>o.Enabled=v);
+            ToggleOption("Show achievement tracker",t.Enabled,(o,v)=>{ o.Enabled=v; book.Preview(false); });
             ImGui.TextWrapped("In Goals → Tracking, enable Share pins with Sentinel HUD. The larger Pinned goals window stays independent.");
             if(!c.Enabled) ImGui.TextWrapped("Enable Sentinel HUD to see the tracker and its preview.");
             ImGui.BeginDisabled(!book.Available());

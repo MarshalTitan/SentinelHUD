@@ -11,7 +11,7 @@ public sealed class Configuration : HudConfigurationData, IPluginConfiguration
     {
         Locked=locked;
         Tracker.Current().Locked=locked;
-        Tracker.Preview(false);
+        Tracker.Preview(!locked && Tracker.Current().Enabled);
     }
 
     public ObsidianOptions Design { get; set; } = new();

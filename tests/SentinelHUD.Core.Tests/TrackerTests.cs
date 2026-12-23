@@ -25,6 +25,14 @@ internal static class TrackerTests
             "{\"Opacity\":null}","{\"X\":1,\"X\":0}","{\"Y\":1e400}","{\"Maximum\":11}"})
             Check(Call("set:"+input)=="" && Call("capture")==frozen && writes==validWrites,"Invalid settings changed state");
         Check(Call("edit")!="" && !b.Current().Locked && b.Previewing(),"Edit mode");
+        Check(!b.SampleOnly() && Call("""set:{"X":0.22}""")!="" && b.Previewing(),"Hub editing lost preview");
+        Check(Call("preview")!="" && b.SampleOnly() && Call("""set:{"Scale":1.5}""")!="" &&
+              b.SampleOnly() && b.Current().Scale==1.5f,"Explicit sample preview lost on scale change");
+        Check(Call("stoppreview")!="" && !b.Previewing() && !b.SampleOnly(),"Stop preview");
+        Check(Call("""set:{"Enabled":false}""")!="" && Call("preview")!="" &&
+            Call("""set:{"Opacity":0.4}""")!="" && b.SampleOnly(),"Hidden tracker preview dismissed by Hub");
+        Check(Call("set:"+frozen)!="" && !b.Previewing(),"Restoring layout should exit preview");
+        Call("edit");
         Check(Call("lock")!="" && b.Current().Locked && !b.Previewing(),"Finish editing");
         var layout=HudLayout.Capture(c).Encode();
         var prefs=LayoutPreferences.Export(c);

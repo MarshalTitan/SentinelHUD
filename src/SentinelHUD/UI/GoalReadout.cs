@@ -112,9 +112,9 @@ internal sealed class GoalReadout(Func<string?> read)
         var options=settings.Tracker.Current();
         bool preview=settings.Tracker.Previewing();
         if (!visible || (!options.Enabled && !preview)) { Clear(); return; }
-        var text=Sample(true,Environment.TickCount64);
+        var text=options.Enabled && !settings.Tracker.SampleOnly() ? Sample(true,Environment.TickCount64) : "";
         bool demo=text.Length==0 || !options.Enabled;
-        if (demo && !(preview || !options.Locked)) { dragOffset=null; return; }
+        if (demo && !preview) { dragOffset=null; return; }
         Rebuild(options,demo);
 
         var view=ImGui.GetMainViewport();

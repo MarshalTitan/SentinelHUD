@@ -1,4 +1,6 @@
-# Sentinel HUD 0.8.14.0
+# Sentinel HUD 0.8.14.1
+
+Keep the sample tracker visible through Hub slider changes, even if the live tracker is off. **Stop preview** now removes the sample and its drag region while unlocked. Explicit samples do not read pinned data.
 
 **General → Sentinel Goals** now includes the small achievement tracker. Use **Edit position**, drag from anywhere on the tracker, then **Finish editing**. Locking makes the tracker click-through. A preview works without pinned achievements. The larger Pinned goals window stays separate.
 

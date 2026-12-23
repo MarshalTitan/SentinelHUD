@@ -1,3 +1,7 @@
+# 0.8.14.1
+
+Keep sample previews active while editing through Hub. Stop preview removes the sample and its input region without locking. Explicit samples do not request live pins.
+
 # 0.8.14.0
 
 Move and customize the compact achievement tracker, independently of the Goals window. Includes Hub controls, per-character settings and layout support. See [tracker instructions](docs/NATIVE_UI_RELEASE.md).

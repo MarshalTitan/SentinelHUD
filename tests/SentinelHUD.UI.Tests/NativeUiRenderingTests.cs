@@ -164,7 +164,18 @@ internal static class NativeUiRenderingTests
         mask.Clear();
         config.SetHudLock(true);
         Settle(dest); Check(!io.WantCaptureMouse,"Re-locking left an active input region");
-        tracker=new GoalReadout(()=>null);
+        var reads=0;
+        tracker=new GoalReadout(()=>{ reads++; return null; });
+        config.SetHudLock(false);
+        config.Tracker.Preview(true,true);
+        Settle(dest);
+        var midpoint=tracker.Minimum+tracker.Size*.5f;
+        Settle(midpoint);
+        Check(io.WantCaptureMouse && reads==0,"Explicit sample preview read pins or lost drag region");
+        config.Tracker.Preview(false);
+        Settle(midpoint);
+        Check(!io.WantCaptureMouse && reads>0,"Stopped empty preview still intercepts input");
+        config.SetHudLock(true);
         config.Tracker.Preview(true);
         foreach (var theme in SentinelCore.UI.ThemeSpec.BuiltIns)
         foreach (float scale in new[]{1f,1.25f,2f})
