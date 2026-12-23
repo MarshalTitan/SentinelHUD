@@ -34,7 +34,8 @@ public sealed class ArcHudRenderer
 
     public void Draw(HudModuleConfiguration module, HudModuleKind kind, float scale, float opacity,
         float hp, float shield, float mp, bool showMp, ArcReadout text,
-        Vector4 hpColour, Vector4 mpColour, Vector4 shieldColour)
+        Vector4 hpColour, Vector4 mpColour, Vector4 shieldColour,
+        PrismBarPalette? hpStyle = null, PrismBarPalette? mpStyle = null)
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = Math.Max(80f, ImGui.GetContentRegionAvail().X);
@@ -78,30 +79,33 @@ public sealed class ArcHudRenderer
         var savedFlags = draw.Flags;
         var background = new Vector4(0.025f, 0.03f, 0.045f, 0.94f);
         var border = new Vector4(0.38f, 0.40f, 0.46f, module.BorderOpacity);
+        var hpBorder = (hpStyle?.Rim ?? border) with { W = module.BorderOpacity };
+        var mpBorder = (mpStyle?.Rim ?? border) with { W = module.BorderOpacity };
         draw.Flags &= ~ImDrawListFlags.AntiAliasedFill;
         try
         {
             if (module.BorderEnabled)
             {
-                Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(border, opacity), geometry.Thickness + 2f);
+                Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpBorder, opacity), geometry.Thickness + 2f);
                 if (showMp) Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f,
-                    Colour(border, opacity), geometry.Thickness * 0.5f + 2f);
+                    Colour(mpBorder, opacity), geometry.Thickness * 0.5f + 2f);
             }
-            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(background, opacity), geometry.Thickness);
+            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpStyle?.Track ?? background, opacity), geometry.Thickness);
             var fill = ShieldBarPolicy.Calculate(hp, shield);
             Fill(draw, ArcOrigin, geometry.Hp, 0f, fill.HealthEnd, Colour(hpColour, opacity), geometry.Thickness, true);
             if (fill.HasOverlay) Fill(draw, ArcOrigin, geometry.Hp, fill.ShieldOverlayStart,
                 fill.HealthEnd, Colour(shieldColour, opacity), geometry.Thickness, true);
             if (fill.HasExtension) Fill(draw, ArcOrigin, geometry.Hp, fill.HealthEnd,
                 fill.ShieldExtensionEnd, Colour(shieldColour, opacity), geometry.Thickness, true);
-            var gloss = Colour(new Vector4(1f, 1f, 1f, 0.10f), opacity);
-            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, gloss, geometry.Thickness * 0.12f, false, -geometry.Thickness * 0.22f);
+            uint Gloss(PrismBarPalette? style) => Colour(new Vector4(1f, 1f, 1f,
+                style is { } linked ? .22f + linked.Quality * .05f : .1f), opacity);
+            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Gloss(hpStyle), geometry.Thickness * 0.12f, false, -geometry.Thickness * 0.22f);
             if (showMp)
             {
-                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Colour(background, opacity), geometry.Thickness * 0.5f);
+                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Colour(mpStyle?.Track ?? background, opacity), geometry.Thickness * 0.5f);
                 Fill(draw, ArcOrigin, geometry.Mp, 0f, Math.Clamp(mp, 0f, 1f),
                     Colour(mpColour, opacity), geometry.Thickness * 0.5f, true);
-                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, gloss, geometry.Thickness * 0.06f, false, -geometry.Thickness * 0.11f);
+                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Gloss(mpStyle), geometry.Thickness * 0.06f, false, -geometry.Thickness * 0.11f);
             }
         }
         finally { draw.Flags = savedFlags; }

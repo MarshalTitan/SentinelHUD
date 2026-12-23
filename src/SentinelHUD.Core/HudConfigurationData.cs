@@ -175,6 +175,7 @@ public sealed class PlayerModuleConfiguration : HudModuleConfiguration
     public bool ShowCurrentHp { get; set; } = true;
     public bool ShowMaximumHp { get; set; } = true;
     public bool ShowHpPercentage { get; set; } = true;
+    public bool ShowExperience { get; set; }
     public bool ShowMp { get; set; } = true;
     public MpDisplayMode MpDisplay { get; set; } = MpDisplayMode.BarAndText;
     public bool ShowShield { get; set; } = true;
@@ -409,6 +410,10 @@ public sealed class ModernWindowConfiguration
 
 public sealed class HudAppearanceConfiguration
 {
+    public bool FollowPrismHp { get; set; }
+    public bool FollowPrismMp { get; set; }
+    public bool FollowPrismXp { get; set; }
+    public SerializableColour Experience { get; set; } = new() { Red = 1f, Green = 0.76f, Blue = 0.28f, Alpha = 1f };
     public float WindowOpacity { get; set; } = 1f;
 
     public ConfigurationWindowTheme ConfigurationTheme { get; set; } = ConfigurationWindowTheme.SentinelModern;
@@ -581,6 +586,7 @@ public static class HudConfigurationMigrator
         configuration.Appearance.HostileHealth ??= new HudAppearanceConfiguration().HostileHealth;
         configuration.Appearance.NeutralHealth ??= new HudAppearanceConfiguration().NeutralHealth;
         configuration.Appearance.Shield ??= new HudAppearanceConfiguration().Shield;
+        configuration.Appearance.Experience ??= new HudAppearanceConfiguration().Experience;
         configuration.Appearance.Mp ??= new HudAppearanceConfiguration().Mp;
         configuration.TargetingMeCounter.NormalColour ??= HudConfigurationDefaults.CreateTargetingMeCounter().NormalColour;
         configuration.TargetingMeCounter.ModerateColour ??= HudConfigurationDefaults.CreateTargetingMeCounter().ModerateColour;
@@ -647,6 +653,7 @@ public static class HudConfigurationMigrator
         NormalizeColour(configuration.Appearance.HostileHealth, new Vector4(0.88f, 0.20f, 0.18f, 1f));
         NormalizeColour(configuration.Appearance.NeutralHealth, new Vector4(0.56f, 0.56f, 0.60f, 1f));
         NormalizeColour(configuration.Appearance.Shield, new Vector4(0.18f, 0.55f, 1f, 1f));
+        NormalizeColour(configuration.Appearance.Experience, new Vector4(1f, .76f, .28f, 1f));
         NormalizeColour(configuration.Appearance.Mp, new Vector4(0.22f, 0.45f, 0.92f, 1f));
         NormalizeColour(configuration.TargetingMeCounter.NormalColour, new Vector4(0.94f, 0.94f, 0.96f, 1f));
         NormalizeColour(configuration.TargetingMeCounter.ModerateColour, new Vector4(1f, 0.82f, 0.20f, 1f));

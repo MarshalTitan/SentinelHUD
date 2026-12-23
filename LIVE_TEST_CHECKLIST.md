@@ -1,3 +1,12 @@
+# Sentinel HUD 0.8.12.0 live checks
+
+- [ ] Upgrade a HUD with saved colours, layouts and custom opacities. Confirm XP and all three Prism links start off.
+- [ ] In Player, turn on Show XP bar. Compare current and required XP with the game. Try a job switch, a synced duty and a capped job. Check the rested segment against the game.
+- [ ] In Appearance, link HP, MP and XP independently. Switch Prism themes while the panels are visible, then disable and reload Prism. Check the saved colours return during the gap and after unlinking.
+- [ ] Check standard and curved bars with shields and low HP. Verify target role colours, MP hidden or text-only modes, actor clicks and cast bars.
+- [ ] Open a native window over part of the XP strip. Only the overlapping area should disappear with Respect Native Windows enabled.
+- [ ] Restart with XP and two links enabled. Verify settings, character panels and layout switching.
+
 # Sentinel HUD 0.8.9.2 - Live Test
 
 ## 0.8.9.2 Helper-canvas regression

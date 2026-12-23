@@ -111,6 +111,12 @@ public sealed partial class Plugin : IDalamudPlugin
             pins ??= PluginInterface.GetIpcSubscriber<string>("Sentinel.SentinelGoals.Hud.v1");
             return pins.HasFunction ? pins.InvokeFunc() : null;
         }
+        Dalamud.Plugin.Ipc.ICallGateSubscriber<string>? palette = null;
+        string? ReadPrismPalette()
+        {
+            palette ??= PluginInterface.GetIpcSubscriber<string>("SentinelPrism.Appearance.v1.Palette");
+            return palette.HasFunction ? palette.InvokeFunc() : null;
+        }
         hudRenderer = new HudRenderer(
             configuration,
             data,
@@ -131,7 +137,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ClientState,
             Condition,
             diagnostics,
-            ReadGoalPins);
+            ReadGoalPins, ReadPrismPalette);
         configurationWindow = lifetime.Add(new ConfigurationWindow(
             configuration, hudRenderer, ecosystemStatus,
             diagnostics, store, PluginInterface));

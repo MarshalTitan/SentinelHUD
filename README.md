@@ -1,5 +1,13 @@
 # Sentinel HUD
 
+## Prism and XP · 0.8.12.0
+
+Open **/shud → Appearance → Sentinel Prism** to link HP, MP and XP separately. Standard bars gain rounded glossy tracks and curved bars take on the selected theme's tint and highlights. Health gradients, target disposition colours and shield colours stay distinct. Each link starts off. When Prism is inactive or unavailable, HUD uses your saved colours.
+
+To show XP, go to **HUD Elements → Player → Show XP bar** (Classic uses **Player**). The strip follows your player panel below the standard bars or arcs. It shows the current job's progress, with a lighter segment for rested XP when available. If the game has no usable XP total, the strip hides. The original game HUD stays in place.
+
+Prism 0.1.3.0 or later supplies its active tint, accent and quality through the local `SentinelPrism.Appearance.v1.Palette` channel. While a link is enabled, HUD reads these three values at most once a second during play. No character data is sent. XP can be used on its own with the colour picker under **Appearance**.
+
 ## Layout library · 0.8.11.0
 
 Open **HUD Elements → Layout** (Classic uses **Layout**). Save your current HUD, then choose a layout to load, replace, duplicate under a new name or assign. You can assign the current job or role, PvE or PvP, crafting or gathering. Turn on automatic switching to capture the current layout as a fallback. Changes apply on a job or mode transition while locked. A mode-specific job or role wins, then a general job, role or mode. Returning to an unmatched context restores the fallback. Save edits you want to keep before switching jobs.
@@ -17,7 +25,7 @@ Optional **Encounter Colors / Sentinel Encounter Overlay** adds native omen tint
 
 Optional **Sentinel Goals** pins show up to two progress totals and daily gains at the top center of the HUD. In `/sgoals`, pin a goal and allow HUD sharing under **Tracking**. In `/shud`, enable **General > Show pinned goals**. The readout starts off and respects global opacity, scale, UI visibility and native-window clipping. It receives only a short local summary once per second while visible. Custom goal names stay in Goals. If sharing stops or Goals unloads, the readout disappears.
 
-Current release: **0.8.10.1** · Dalamud API **15** · .NET **10**
+Current release: **0.8.12.0** · Dalamud API **15** · .NET **10**
 
 ## Modern 3 Obsidian
 

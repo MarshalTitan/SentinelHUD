@@ -56,6 +56,11 @@ public sealed class HudRenderer
     private bool hasDiagnosticState;
 
     private readonly GoalReadout goalReadout;
+    private readonly PrismBarLink prism;
+    public bool PrismLinked => prism.Current.HasValue;
+    private PrismBarPalette? HpStyle => configuration.Current.Appearance.FollowPrismHp ? prism.Current : null;
+    private PrismBarPalette? MpStyle => configuration.Current.Appearance.FollowPrismMp ? prism.Current : null;
+    private Vector4 MpColour => PrismBarPalette.LinkedColour(configuration.Current.Appearance.Mp.ToVector4(), MpStyle?.Mp);
 
     public HudRenderer(
         ConfigurationCoordinator<Configuration> configuration,
@@ -77,8 +82,9 @@ public sealed class HudRenderer
         IClientState clientState,
         ICondition condition,
         DiagnosticBuffer diagnostics,
-        Func<string?> readGoalPins)
+        Func<string?> readGoalPins, Func<string?> readPrismPalette)
     {
+        prism = new PrismBarLink(readPrismPalette);
         goalReadout = new GoalReadout(readGoalPins);
         this.configuration = configuration;
         this.data = data;
@@ -157,6 +163,10 @@ public sealed class HudRenderer
     {
         var config = configuration.Current;
         var localPlayer = data.LocalPlayer;
+        var appearance = config.Appearance;
+        prism.Refresh(config.Enabled && localPlayer != null && clientState.IsLoggedIn
+            && (appearance.FollowPrismHp || appearance.FollowPrismMp || appearance.FollowPrismXp),
+            Environment.TickCount64);
         var isDead = localPlayer is not null && (localPlayer.IsDead || localPlayer.CurrentHp == 0);
         cameraZoom.Update(config.Camera, config.Enabled, isDead);
         selfHighlight.Update(config.SelfHighlight, config.Enabled);
@@ -190,8 +200,7 @@ public sealed class HudRenderer
         }
     }
 
-    // Only presentation chrome uses the window theme. Resource bars, job colours,
-    // casts, targeting and module measurements retain the player's HUD settings.
+    // Window styling and the resource links are independent preferences.
     private Vector4 headingColour;
     private bool obsidian;
 
@@ -474,6 +483,8 @@ public sealed class HudRenderer
             DrawShieldText(character, config.ShieldDisplay);
             DrawMp(character, config, config.MpDisplay);
         }
+        if (config.ShowExperience)
+            DrawExperience(config, character.ClassJob.RowId);
         if (actor is IBattleChara battleChara)
         {
             if (CastPresentationPolicy.ShowAttached(config, configuration.Current.PlayerCast))
@@ -560,7 +571,7 @@ public sealed class HudRenderer
         renderer.Draw(module, kind,
             module.Scale * root.GlobalScale, module.Opacity * root.GlobalOpacity,
             hp, shield, mp, showMp, text, colour,
-            root.Appearance.Mp.ToVector4(), root.Appearance.Shield.ToVector4());
+            MpColour, root.Appearance.Shield.ToVector4(), HpStyle, MpStyle);
         hasHeaderBounds = renderer.HeaderBounds.Visible;
         headerMinimum = renderer.HeaderBounds.Minimum;
         headerMaximum = renderer.HeaderBounds.Maximum;
@@ -585,7 +596,8 @@ public sealed class HudRenderer
             ArcTextPolicy.Percentage(120000, 150000, module, percentage),
             ArcTextPolicy.Percentage(8000, 10000, module, mp is MpDisplayMode.TextOnly or MpDisplayMode.BarAndText),
             ArcTextPolicy.HpMaximum(150000, module, maximum));
-        var colour = isPlayer ? root.Appearance.PlayerHealth.ToVector4() : root.Appearance.HostileHealth.ToVector4();
+        var colour = isPlayer ? PrismBarPalette.LinkedColour(root.Appearance.PlayerHealth.ToVector4(), HpStyle?.Hp)
+            : root.Appearance.HostileHealth.ToVector4();
         colour = HpColourPolicy.Resolve(isPlayer ? root.Appearance.PlayerHpColourMode : root.Appearance.TargetHpColourMode, 0.8f, colour);
         DrawArc(kind, module, 0.8f, shield is ShieldDisplayMode.BarOnly or ShieldDisplayMode.BarAndText ? 0.2f : 0f,
             0.8f, mp is MpDisplayMode.BarOnly or MpDisplayMode.BarAndText, text, colour);
@@ -818,7 +830,8 @@ public sealed class HudRenderer
             : Math.Clamp((float)character.CurrentHp / character.MaxHp, 0f, 1f);
         var shieldFraction = showShieldBar ? Math.Clamp(character.ShieldPercentage / 100f, 0f, 1f) : 0f;
         DrawMeter(fraction, shieldFraction, module.BarHeight, formatted, module.HpTextAlignment,
-            ResolveHealthColour(actor, kind, fraction), configuration.Current.Appearance.Shield.ToVector4());
+            ResolveHealthColour(actor, kind, fraction), configuration.Current.Appearance.Shield.ToVector4(), HpStyle,
+            HpStyle.HasValue ? module.Opacity * configuration.Current.GlobalOpacity : null);
     }
 
     private void DrawMp(ICharacter character, HudModuleConfiguration module, MpDisplayMode mode)
@@ -839,7 +852,30 @@ public sealed class HudRenderer
         var fraction = Math.Clamp((float)current / maximum, 0f, 1f);
         var overlay = mode == MpDisplayMode.BarAndText ? text : string.Empty;
         DrawMeter(fraction, 0f, module.BarHeight, overlay, module.HpTextAlignment,
-            configuration.Current.Appearance.Mp.ToVector4(), Vector4.Zero);
+            MpColour, Vector4.Zero, MpStyle,
+            MpStyle.HasValue ? module.Opacity * configuration.Current.GlobalOpacity : null);
+    }
+
+    private unsafe void DrawExperience(PlayerModuleConfiguration module, uint currentJob)
+    {
+        if (!clientState.IsLoggedIn || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
+            return;
+        // Read only scalar fields from the game's current XP gauge. No node
+        // changes, retained pointers or actor names are needed.
+        var addon = gameGui.GetAddonByName<FFXIVClientStructs.FFXIV.Client.UI.AddonExp>("_Exp");
+        if (addon is null || addon->RootNode is null ||
+            ExperienceGauge.Read(currentJob, addon->ClassJob, addon->CurrentExp, addon->RequiredExp,
+                addon->RestedExp) is not { } gauge)
+            return;
+        var appearance = configuration.Current.Appearance;
+        var style = appearance.FollowPrismXp ? prism.Current : null;
+        var colour = PrismBarPalette.LinkedColour(appearance.Experience.ToVector4(), style?.Xp);
+        var rested = colour with { W = colour.W * .32f };
+        var label = $"XP  {gauge.Fraction * 100f:0.0}%";
+        var full = $"{label}   {HudFormatting.Number(gauge.Current, module.NumberFormat)} / {HudFormatting.Number(gauge.Required, module.NumberFormat)}";
+        var text = ImGui.CalcTextSize(full).X + 12f <= ImGui.GetContentRegionAvail().X ? full : label;
+        DrawMeter(gauge.Fraction, gauge.RestedFraction, Math.Max(module.BarHeight, ImGui.GetTextLineHeight() + 2f),
+            text, module.HpTextAlignment, colour, rested, style, module.Opacity * configuration.Current.GlobalOpacity);
     }
 
     private void DrawShieldText(ICharacter character, ShieldDisplayMode mode)
@@ -883,7 +919,8 @@ public sealed class HudRenderer
     }
 
     private void DrawMeter(float fraction, float shieldFraction, float height,
-        string overlay, HudTextAlignment alignment, Vector4 fillColour, Vector4 shieldColour)
+        string overlay, HudTextAlignment alignment, Vector4 fillColour, Vector4 shieldColour,
+        PrismBarPalette? style = null, float? resourceOpacity = null)
     {
         renderedMeterCount++;
         var width = Math.Max(60f, ImGui.GetContentRegionAvail().X);
@@ -892,30 +929,36 @@ public sealed class HudRenderer
         var maximum = minimum + size;
         ImGui.Dummy(size);
         var drawList = ImGui.GetWindowDrawList();
-        var background = new Vector4(0.045f, 0.05f, 0.065f, 0.92f);
-        background.W *= meterOpacity;
-        fillColour.W *= meterOpacity;
-        shieldColour.W *= meterOpacity;
-        drawList.AddRectFilled(minimum, maximum, ImGui.ColorConvertFloat4ToU32(background), 2f);
-
         var shieldLayout = ShieldBarPolicy.Calculate(fraction, shieldFraction);
-        var hpEnd = minimum.X + (width * shieldLayout.HealthEnd);
-        if (hpEnd > minimum.X)
-            drawList.AddRectFilled(minimum, new Vector2(hpEnd, maximum.Y),
-                ImGui.ColorConvertFloat4ToU32(fillColour), 2f);
-        if (shieldLayout.HasOverlay)
+        var opacity = resourceOpacity ?? meterOpacity;
+        if (style is { } palette)
+            PrismMeter.Draw(drawList, minimum, maximum, palette, shieldLayout, fillColour, shieldColour, opacity);
+        else
         {
-            var overlayStart = minimum.X + (width * shieldLayout.ShieldOverlayStart);
-            drawList.AddRectFilled(new Vector2(overlayStart, minimum.Y),
-                new Vector2(hpEnd, maximum.Y), ImGui.ColorConvertFloat4ToU32(shieldColour), 2f);
+            var background = new Vector4(0.045f, 0.05f, 0.065f, 0.92f);
+            background.W *= opacity;
+            fillColour.W *= opacity;
+            shieldColour.W *= opacity;
+            drawList.AddRectFilled(minimum, maximum, ImGui.ColorConvertFloat4ToU32(background), 2f);
+
+            var hpEnd = minimum.X + (width * shieldLayout.HealthEnd);
+            if (hpEnd > minimum.X)
+                drawList.AddRectFilled(minimum, new Vector2(hpEnd, maximum.Y),
+                    ImGui.ColorConvertFloat4ToU32(fillColour), 2f);
+            if (shieldLayout.HasOverlay)
+            {
+                var overlayStart = minimum.X + (width * shieldLayout.ShieldOverlayStart);
+                drawList.AddRectFilled(new Vector2(overlayStart, minimum.Y),
+                    new Vector2(hpEnd, maximum.Y), ImGui.ColorConvertFloat4ToU32(shieldColour), 2f);
+            }
+            if (shieldLayout.HasExtension)
+            {
+                var extensionEnd = minimum.X + (width * shieldLayout.ShieldExtensionEnd);
+                drawList.AddRectFilled(new Vector2(hpEnd, minimum.Y),
+                    new Vector2(extensionEnd, maximum.Y), ImGui.ColorConvertFloat4ToU32(shieldColour), 2f);
+            }
+            drawList.AddRect(minimum, maximum, (uint)(160f * opacity) << 24, 2f);
         }
-        if (shieldLayout.HasExtension)
-        {
-            var extensionEnd = minimum.X + (width * shieldLayout.ShieldExtensionEnd);
-            drawList.AddRectFilled(new Vector2(hpEnd, minimum.Y),
-                new Vector2(extensionEnd, maximum.Y), ImGui.ColorConvertFloat4ToU32(shieldColour), 2f);
-        }
-        drawList.AddRect(minimum, maximum, (uint)(160f * meterOpacity) << 24, 2f);
         if (overlay.Length == 0)
             return;
 
@@ -929,8 +972,8 @@ public sealed class HudRenderer
         var textPosition = new Vector2(Math.Max(minimum.X + 3f, textX),
             minimum.Y + ((height - textSize.Y) * 0.5f));
         drawList.PushClipRect(minimum, maximum, true);
-        drawList.AddText(textPosition + Vector2.One, (uint)(208f * meterOpacity) << 24, overlay);
-        drawList.AddText(textPosition, ((uint)(255f * meterOpacity) << 24) | 0x00F5F5F5, overlay);
+        drawList.AddText(textPosition + Vector2.One, (uint)(208f * opacity) << 24, overlay);
+        drawList.AddText(textPosition, ((uint)(255f * opacity) << 24) | 0x00F5F5F5, overlay);
         drawList.PopClipRect();
     }
 
@@ -943,7 +986,7 @@ public sealed class HudRenderer
         Vector4 staticColour;
         if (kind == HudModuleKind.Player)
         {
-            staticColour = appearance.PlayerHealth.ToVector4();
+            staticColour = PrismBarPalette.LinkedColour(appearance.PlayerHealth.ToVector4(), HpStyle?.Hp);
         }
         else if (actor is ICharacter character && character.StatusFlags.HasFlag(StatusFlags.Hostile))
         {

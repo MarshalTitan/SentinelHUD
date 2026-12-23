@@ -32,6 +32,7 @@ internal static class Program
             Test("minimized reload and command reopening restore expanded dimensions", TestReload);
             Test("minimized Core header dragging retains expanded size", TestDragging);
             Test("Classic native collapse and theme switching retain geometry", TestClassic);
+            Test("Prism meter rendering and proportional clipped fills", TestPrismMeters);
             Test("arc paths, shields and wrapped text render at three widths/scales", TestArcRendering);
             Test("arc upper totals, lower values and independent text scaling", TestArcResourceText);
             Test("arc islands pass empty space through and preserve bar clicks", TestArcInputs);
@@ -47,7 +48,7 @@ internal static class Program
             Test("full-screen helper canvases cannot hide lower arc or input", NativeUiRenderingTests.HelperCanvas);
             Test("Obsidian defaults, configuration migration and theme round trips", TestThemes);
             Test("Dalamud JSON save/reload preserves disabled currencies, empty selection and custom order", CurrencyConfigPersistenceTests.Run);
-            Console.WriteLine($"{passed}/22 HUD UI and configuration test groups passed.");
+            Console.WriteLine($"{passed}/23 HUD UI and configuration test groups passed.");
             return 0;
         }
         catch (Exception exception)
@@ -67,6 +68,9 @@ internal static class Program
         config.Design.IconRail = true;
         config.Appearance.WindowOpacity = .66f;
         config.Appearance.PlayerHealth.Red = .83f;
+        config.Appearance.FollowPrismHp = config.Appearance.FollowPrismXp = true;
+        config.Player.ShowExperience = true;
+        config.Appearance.Experience.Alpha = .56f;
         foreach (var theme in Enum.GetValues<ConfigurationWindowTheme>())
         {
             config.Appearance.ConfigurationTheme = theme;
@@ -78,7 +82,9 @@ internal static class Program
                 HudConfigurationMigrator.Normalize(read);
                 if (read.Appearance.ConfigurationTheme != theme || read.Design.TextScale != 1.28f ||
                     !read.Design.IconRail || read.Appearance.WindowOpacity != .66f ||
-                    read.Appearance.PlayerHealth.Red != .83f)
+                    read.Appearance.PlayerHealth.Red != .83f || !read.Appearance.FollowPrismHp ||
+                    read.Appearance.FollowPrismMp || !read.Appearance.FollowPrismXp ||
+                    !read.Player.ShowExperience || read.Appearance.Experience.Alpha != .56f)
                     throw new InvalidOperationException("Changing themes lost saved appearance settings.");
             }
         }
@@ -128,6 +134,45 @@ internal static class Program
         throw new InvalidOperationException("Missing native window: " + name + "/" + child);
     }
 
+    private static void TestPrismMeters()
+    {
+        InContext(() =>
+        {
+            foreach (var quality in new[] { 0, 1, 2, 3 })
+            {
+                var palette = PrismBarPalette.Parse($"5266CD|0898FF|{quality}")!.Value;
+                ImGui.NewFrame();
+                ImGui.SetNextWindowPos(new Vector2(20f, 20f));
+                ImGui.SetNextWindowSize(new Vector2(440f, 520f));
+                ImGui.Begin("Prism bars", ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoSavedSettings);
+                var draw = ImGui.GetWindowDrawList();
+                var min = ImGui.GetCursorScreenPos();
+                foreach (var fraction in new[] { 0f, .01f, .45f, .97f, 1f })
+                {
+                    var before = draw.VtxBuffer.Size;
+                    var boundary = min.X + fraction * 320f;
+                    PrismMeter.Draw(draw, min, min + new Vector2(320, 20), palette,
+                        ShieldBarPolicy.Calculate(fraction, 0), palette.Xp, Vector4.Zero, .92f);
+                    Check(draw.VtxBuffer.Size > before, "Missing Prism meter.");
+                    if (fraction > 0 && fraction < 1)
+                    {
+                        var clipped = false;
+                        for (var i = 0; i < draw.CmdBuffer.Size; i++)
+                            if (Math.Abs(draw.CmdBuffer[i].ClipRect.Z - boundary) < .01f)
+                                clipped = true;
+                        Check(clipped, "Prism changed the fractional span.");
+                    }
+                    min.Y += 30f;
+                    PrismMeter.Draw(draw, min, min + new Vector2(320, 8), palette,
+                        ShieldBarPolicy.Calculate(fraction, .28f), palette.Hp, palette.Mp, .45f);
+                    min.Y += 20f;
+                }
+                ImGui.End();
+                ImGui.Render();
+            }
+        });
+    }
+
     private static void TestArcRendering()
     {
         foreach (var width in new[] { 180f, 320f, 640f })
@@ -154,7 +199,9 @@ internal static class Program
                     new ArcReadout("A long combatant name for wrapping", "Lv.100",
                         "120,000", "8,000 / 10,000", "Shield 30%", "10.0y", "80.0%", "80.0%", "150,000"),
                     new Vector4(0.2f, 0.8f, 0.3f, 1f), new Vector4(0.2f, 0.4f, 1f, 1f),
-                    new Vector4(0.2f, 0.6f, 1f, 1f));
+                    new Vector4(0.2f, 0.6f, 1f, 1f),
+                    frame == 1 ? PrismBarPalette.Parse("5266CD|0898FF|1") : null,
+                    frame == 2 ? PrismBarPalette.Parse("22282D|23CC99|3") : null);
                 Check(ImGui.GetCursorScreenPos().Y >= start.Y + 240f * scale,
                     "Arc rendering did not reserve its full height.");
                 Check(renderer.HeaderBounds.Visible, "Integrated name/level header disappeared.");

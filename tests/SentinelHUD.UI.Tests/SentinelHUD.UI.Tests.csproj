@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/SentinelHUD.Core/SentinelHUD.Core.csproj" />
     <Compile Include="../../src/SentinelHUD/UI/ModernWindowPresentation.cs" Link="Consumer/ModernWindowPresentation.cs" />
+    <Compile Include="../../src/SentinelHUD/UI/PrismMeter.cs" Link="Consumer/PrismMeter.cs" />
     <Compile Include="../../src/SentinelHUD/UI/ArcHudRenderer.cs" Link="Consumer/ArcHudRenderer.cs" />
     <Compile Include="../../src/SentinelHUD/UI/ActorInputRegionRenderer.cs" Link="Consumer/ActorInputRegionRenderer.cs" />
     <Compile Include="../../src/SentinelHUD/UI/NativeUiInputPartition.cs" Link="Consumer/NativeUiInputPartition.cs" />

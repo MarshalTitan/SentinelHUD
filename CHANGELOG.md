@@ -1,3 +1,7 @@
+# 0.8.12.0
+
+Add independent Prism links for HP, MP and XP, plus an optional player experience gauge. User colours, saved layouts, health warnings, shield information and native-window clipping remain independent of the link. All new switches default off.
+
 # 0.8.10.5
 
 Sentinel Hub can now show the current number of actor panels, currency selection count and native window priority. The read-only summary excludes names, targets, balances and currency IDs. All existing layouts, settings and controls are preserved.

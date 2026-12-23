@@ -619,6 +619,9 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         var config = configuration.Current.Player;
         DrawModuleVisibility(HudModuleKind.Player, config);
         DrawBarStyle(HudModuleKind.Player, config);
+        DrawToggle("Show XP bar", config.ShowExperience, value => Update(c => c.Player.ShowExperience = value));
+        if (config.ShowExperience)
+            DrawMutedText("XP follows the player panel when the game reports a valid experience total. Choose colours and Prism links in Appearance.");
         if (config.BarStyle == HudBarStyle.Arc)
             DrawSeparateCastSettings(HudModuleKind.PlayerCast, configuration.Current.PlayerCast);
         if (OpenSection("Information"))
@@ -1307,6 +1310,15 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             if (obsidianActive)
                 DrawObsidianSettings();
         }
+        DrawSectionHeader("Sentinel Prism");
+        DrawToggle("Follow Prism for HP", appearance.FollowPrismHp, value => Update(c => c.Appearance.FollowPrismHp = value));
+        DrawToggle("Follow Prism for MP", appearance.FollowPrismMp, value => Update(c => c.Appearance.FollowPrismMp = value));
+        DrawToggle("Follow Prism for XP", appearance.FollowPrismXp, value => Update(c => c.Appearance.FollowPrismXp = value));
+        if (appearance.FollowPrismHp || appearance.FollowPrismMp || appearance.FollowPrismXp)
+            DrawMutedText(renderer.PrismLinked
+                ? "Prism linked. HP warnings, target colours and shields retain their meaning."
+                : "Waiting for an active Prism theme. Using saved bar colours.");
+        DrawMutedText("Links style standard bars and arcs. Enable the XP bar in Player. Turning off a link restores your saved style.");
         DrawSectionHeader("Bar Colours");
         var playerMode = (int)appearance.PlayerHpColourMode;
         if (DrawComboSetting(
@@ -1331,6 +1343,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         DrawColour("Hostile HP", appearance.HostileHealth, value => Update(c => c.Appearance.HostileHealth.Set(value)));
         DrawColour("Neutral HP", appearance.NeutralHealth, value => Update(c => c.Appearance.NeutralHealth.Set(value)));
         DrawColour("Shield", appearance.Shield, value => Update(c => c.Appearance.Shield.Set(value)));
+        DrawColour("XP", appearance.Experience, value => Update(c => c.Appearance.Experience.Set(value)));
         DrawColour("MP", appearance.Mp, value => Update(c => c.Appearance.Mp.Set(value)));
         ImGui.Spacing();
         ImGui.TextWrapped("In Static / Role-Based mode, hostile characters use red; players, party/alliance members and friends use the friendly colour; other objects use neutral. Health-State Gradient intentionally overrides disposition colours.");

@@ -7,6 +7,9 @@ using System.Globalization;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Prism palette validation, throttle, fallback and reconnect", PrismBarTests.Palette),
+    ("Prism opt-ins persist separately from manual colours and layouts", PrismBarTests.Persistence),
+    ("XP rejects mismatched jobs and bounds targets and rested progress", PrismBarTests.Experience),
     ("HUD layout snapshots validate, persist and isolate native settings", LayoutTests.RoundTrip),
     ("HUD role, PvP precedence, grid and grouped movement", LayoutTests.Selection),
     ("Hub status reports panel activity and configuration without identity or balances", () =>
