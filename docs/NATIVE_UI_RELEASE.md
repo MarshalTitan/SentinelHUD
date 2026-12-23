@@ -1,9 +1,5 @@
-# Sentinel HUD 0.8.10.5
+# Sentinel HUD 0.8.12.0
 
-Sentinel Hub can now show the current number of actor panels, currency selection count and native window priority. The read-only summary excludes names, targets, balances and currency IDs. All existing layouts, settings and controls are preserved.
+Open **/shud → Appearance → Sentinel Prism** to link HP, MP and XP separately. Standard bars gain rounded glossy tracks and curved bars take on the selected theme's tint and highlights. Health gradients, target disposition colours and shield colours stay distinct. Each link starts off. When Prism is inactive or unavailable, HUD uses your saved colours.
 
-# Sentinel HUD 0.8.10.4
-
-The Plugins page now shows all 15 optional Sentinel companions. Loaded rows are emerald. Disabled and missing rows stay neutral. Discovery refreshes after plugin changes. Choose **Open settings**, **Open** or **Installer** to review an entry. Operational readiness remains separate from load state.
-
-The update uses SentinelCore 0.6.1.1. Existing HUD layouts, gameplay behavior, themes, opacity and the Obsidian installer shield are preserved.
+To show XP, go to **HUD Elements → Player → Show XP bar** (Classic uses **Player**). The strip follows your player panel below the standard bars or arcs. It shows the current job's progress, with a lighter segment for rested XP when available. If the game has no usable XP total, the strip hides. The original game HUD stays in place.
