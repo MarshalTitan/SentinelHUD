@@ -1305,7 +1305,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     private void DrawAppearance()
     {
-        var appearance = configuration.Current.Appearance;
+        if (ImGui.CollapsingHeader("Shared HUD studio"))
+            HudStudio.Draw();
         if (modernThemeActive)
         {
             DrawSectionHeader("Configuration window");
@@ -1313,6 +1314,12 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             if (obsidianActive)
                 DrawObsidianSettings();
         }
+        DrawHudColours();
+    }
+
+    private void DrawHudColours()
+    {
+        var appearance = configuration.Current.Appearance;
         DrawSectionHeader("Sentinel Prism");
         if (Appearance.Caption == ThemeSpec.LiquidCrystalName)
             DrawMutedText("Liquid Crystal styles this window. Each bar can also follow the active finish in Sentinel Prism.");
@@ -1325,6 +1332,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                 : "Waiting for an active Prism theme. Using saved bar colours.");
         DrawMutedText("Links style standard bars and arcs. Enable the XP bar in Player. Turning off a link restores your saved style.");
         DrawSectionHeader("Bar Colours");
+        DrawMutedText("Shared studio overrides take priority over base colours and Prism links. HP and MP share one parameter finish. Health-state warnings still take priority. Clear overrides in the studio to restore your saved colours.");
         var playerMode = (int)appearance.PlayerHpColourMode;
         if (DrawComboSetting(
                 "Appearance.PlayerHpColourMode",
@@ -1343,13 +1351,13 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             Update(c => c.Appearance.TargetHpColourMode = (HpColourMode)targetMode);
         DrawMutedText("Gradient: green at high HP, yellow through mid HP, red at 35% and below.");
         ImGui.Spacing();
-        DrawColour("Player HP", appearance.PlayerHealth, value => Update(c => c.Appearance.PlayerHealth.Set(value)));
+        DrawResourceColour("parameters", "Player HP", appearance.PlayerHealth, value => Update(c => c.Appearance.PlayerHealth.Set(value)));
         DrawColour("Friendly HP", appearance.FriendlyHealth, value => Update(c => c.Appearance.FriendlyHealth.Set(value)));
         DrawColour("Hostile HP", appearance.HostileHealth, value => Update(c => c.Appearance.HostileHealth.Set(value)));
         DrawColour("Neutral HP", appearance.NeutralHealth, value => Update(c => c.Appearance.NeutralHealth.Set(value)));
         DrawColour("Shield", appearance.Shield, value => Update(c => c.Appearance.Shield.Set(value)));
-        DrawColour("XP", appearance.Experience, value => Update(c => c.Appearance.Experience.Set(value)));
-        DrawColour("MP", appearance.Mp, value => Update(c => c.Appearance.Mp.Set(value)));
+        DrawResourceColour("experience", "XP", appearance.Experience, value => Update(c => c.Appearance.Experience.Set(value)));
+        DrawResourceColour("parameters", "MP", appearance.Mp, value => Update(c => c.Appearance.Mp.Set(value)));
         ImGui.Spacing();
         ImGui.TextWrapped("In Static / Role-Based mode, hostile characters use red; players, party/alliance members and friends use the friendly colour; other objects use neutral. Health-State Gradient intentionally overrides disposition colours.");
         DrawMutedText("Background, border, number style and alignment remain independently configurable per module.");
@@ -1574,21 +1582,34 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         if (!OpenSection("Appearance"))
             return;
-        var opacity = module.Opacity;
+        var component = SharedHudPolicy.Component(kind);
+        var look = component is null ? null : EffectiveLook(component);
+        if (look?.Opacity != null || look?.Thickness != null || look?.Border != null)
+            DrawMutedText("Shared appearance overrides are active. Shared edits update Prism and Hub. Remove overrides in Appearance to restore the saved module values.");
+        var opacity = look?.Opacity ?? module.Opacity;
         if (DrawSliderSetting(
                 $"{kind}.BackgroundOpacity",
                 "Background opacity",
                 null,
                 ref opacity,
-                0.15f,
+                look?.Opacity != null ? 0f : 0.15f,
                 1f,
                 "%.0f%%"))
-            Update(c => GetModule(c, kind).Opacity = opacity);
-        DrawToggle("Window border", module.BorderEnabled,
-            value => Update(c => GetModule(c, kind).BorderEnabled = value));
-        if (module.BorderEnabled)
         {
-            var borderOpacity = module.BorderOpacity;
+            if (component != null && look?.Opacity != null)
+                EditShared(component, current => current with { Opacity = opacity });
+            else Update(c => GetModule(c, kind).Opacity = opacity);
+        }
+        var border = look?.Thickness is { } thickness ? thickness > 0f : module.BorderEnabled;
+        DrawToggle("Window border", border, value =>
+        {
+            if (component != null && look?.Thickness != null)
+                EditShared(component, current => current with { Thickness = value ? 1f : 0f });
+            else Update(c => GetModule(c, kind).BorderEnabled = value);
+        });
+        if (border)
+        {
+            var borderOpacity = look?.Border is { } packed ? (packed >> 24) / 255f : module.BorderOpacity;
             if (DrawSliderSetting(
                     $"{kind}.BorderOpacity",
                     "Border opacity",
@@ -1597,7 +1618,14 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                     0f,
                     1f,
                     "%.0f%%"))
-                Update(c => GetModule(c, kind).BorderOpacity = borderOpacity);
+            {
+                if (component != null && look?.Border is { } colour)
+                    EditShared(component, current => current with
+                    {
+                        Border = (colour & 0x00FFFFFFu) | ((uint)Math.Clamp(borderOpacity * 255f, 0, 255) << 24),
+                    });
+                else Update(c => GetModule(c, kind).BorderOpacity = borderOpacity);
+            }
         }
         var alignment = (int)module.HpTextAlignment;
         if (DrawComboSetting(
@@ -1976,7 +2004,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         }
     }
 
-    private void Update(Action<Configuration> mutation) => configuration.Update(mutation);
+    private void Update(Action<Configuration> mutation)
+        => configuration.Update(mutation, drawingInspector ? TimeSpan.FromMilliseconds(250) : null);
 
     private static HudModuleConfiguration GetModule(Configuration config, HudModuleKind kind)
         => kind switch

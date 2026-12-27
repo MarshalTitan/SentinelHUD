@@ -1,5 +1,14 @@
 # Sentinel HUD
 
+## Shared appearance · 0.8.15.0
+
+Open **/shud → Appearance → Shared HUD studio**. Change a resource, cast, target, focus or XP bar here or in the shared editor in Sentinel Prism or Sentinel Hub. When HUD is running, the embedded HUD controls use your actual modules and layout library. You can edit a HUD setup even while a different renderer owns the element.
+
+- **Automatic** honors enabled HUD modules and falls back to Prism styling or the game when a module is off. **Native FFXIV** and **Prism** suspend the corresponding HUD layer. **Sentinel HUD** uses enabled modules. **Combined** adds the available Prism finish to HUD. A rendering mode never enables a disabled module.
+- To change placement, expand the HUD controls. Adjust normalized anchors or unlock the HUD and drag. The experience strip follows the player panel. Attached casts follow their actor. Separate casts have individual visibility and positioning and replace the attached bars. Standard and curved styles remain available for Player and Target.
+- The studio stores appearance overrides separately from HUD layouts. Clearing an override restores the saved base colour, opacity or link. Shared foreground affects HP and MP together. Health-state gradients and shields retain their meaning. Glass, tint, glow and gradients run in the existing drawing pass. Frost is a colour effect. Rounded corners apply to straight tracks and windows.
+- Disabling Prism styling leaves gameplay HUD modules enabled. Native controls keep their own FFXIV visibility. With native-window priority enabled, locked HUD panels avoid visible resource, experience, cast, target and focus bounds when space permits. Layout anchors stay unchanged. If you keep native and HUD readings visible in different positions, both remain available. HUD does not replace native CP, GP, party, alliance, quest or Limit Break displays. Their native styling is available through Prism.
+
 ## Matching Sentinel windows · 0.8.13.0
 
 Choose **Prism / Liquid Crystal** in **/shud → Appearance → Window theme** or apply it across updated plugins in Sentinel Hub. HUD’s configuration window uses the blue and violet glass finish even without Prism installed. Your saved colours, layout and bar links stay intact. To link the bars as well, use the individual switches below.

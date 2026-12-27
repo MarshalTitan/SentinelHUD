@@ -15,6 +15,9 @@ public sealed unsafe class NativeUiOcclusionService : IDisposable
     private readonly List<Candidate> candidates = new(64);
     private readonly List<NativeUiBlocker> windows = new(32);
     private readonly List<NativeUiRejectedWindow> rejected = new(32);
+    private readonly ScreenRectangle[] gauges = new ScreenRectangle[10];
+    private int gaugeCount;
+    public ReadOnlySpan<ScreenRectangle> Gauges => gauges.AsSpan(0, gaugeCount);
     private int dirty = 1;
     private long nextDiscovery;
     private bool enabledBefore;
@@ -36,7 +39,7 @@ public sealed unsafe class NativeUiOcclusionService : IDisposable
 
     public void Update(bool enabled, Vector2 viewportOrigin, Vector2 viewportSize)
     {
-        Mask.Clear(); windows.Clear(); rejected.Clear();
+        gaugeCount = 0; Mask.Clear(); windows.Clear(); rejected.Clear();
         if (!enabled) { State = "Off"; enabledBefore = false; return; }
         if (!enabledBefore) Interlocked.Exchange(ref dirty, 1);
         enabledBefore = true;
@@ -57,6 +60,16 @@ public sealed unsafe class NativeUiOcclusionService : IDisposable
                 var addon = manager->GetAddonById(candidate.Id);
                 if (addon is null || !addon->IsReady || !addon->IsVisible || addon->Alpha == 0
                     || addon->RootNode is null || !addon->RootNode->IsVisible()) continue;
+                // Already-discovered stock gauges get a separate, read-only placement
+                // constraint. They must never mask unrelated HUD layers as windows.
+                if (IsGauge(candidate.Name))
+                {
+                    if (gaugeCount < gauges.Length && ReadBounds(addon->RootNode, viewportOrigin) is { } gauge
+                        && gauge.Intersects(viewport) && gauge.Width < viewport.Width * .92f
+                        && gauge.Height < viewport.Height * .45f)
+                        gauges[gaugeCount++] = gauge;
+                    continue;
+                }
                 if (NativeUiWindowPolicy.Excluded(candidate.Name))
                 { rejected.Add(new(candidate.Name, NativeUiBoundsRejection.HudOrScreenHelper)); continue; }
                 var frame = addon->WindowNode;
@@ -80,10 +93,13 @@ public sealed unsafe class NativeUiOcclusionService : IDisposable
         catch (Exception exception)
         {
             // Do not hide arbitrary gameplay regions if native metadata is temporarily unavailable.
-            Mask.Clear(); windows.Clear(); rejected.Clear(); candidates.Clear(); nextDiscovery = Environment.TickCount64 + 1000;
+            gaugeCount = 0; Mask.Clear(); windows.Clear(); rejected.Clear(); candidates.Clear(); nextDiscovery = Environment.TickCount64 + 1000;
             State = $"Native UI unavailable ({exception.GetType().Name})";
         }
     }
+
+    private static bool IsGauge(string name) => name is "_ParameterWidget" or "_Exp" or "_CastBar"
+        or "CastBarEnemy" or "_TargetInfoCastBar" or "_TargetInfo" or "_TargetInfoMainTarget" or "_FocusTargetInfo";
 
     private void Discover(AtkUnitManager* manager)
     {
@@ -96,7 +112,7 @@ public sealed unsafe class NativeUiOcclusionService : IDisposable
             var name = addon->NameString;
             // Keep possible helpers in diagnostics, but never admit their generic collision/root
             // rectangles to the mask without positive window evidence in TryBounds.
-            if (addon->WindowNode is not null || addon->WindowCollisionNode is not null
+            if (IsGauge(name) || addon->WindowNode is not null || addon->WindowCollisionNode is not null
                 || NativeUiWindowPolicy.IsPanel(name) || NativeUiWindowPolicy.IsPopup(name))
                 candidates.Add(new(addon->Id, name));
         }

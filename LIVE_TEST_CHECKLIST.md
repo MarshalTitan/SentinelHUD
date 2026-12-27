@@ -1,3 +1,12 @@
+# Sentinel HUD 0.8.15.0 live checks
+
+- [ ] Upgrade with custom colours, a disabled player module, locked positions, separate casts and custom layouts. With only HUD enabled, verify original settings and independent operation after restart.
+- [ ] With Prism and HUD, cycle Automatic, Native FFXIV, Prism, Sentinel HUD and Combined on each actor, XP and cast group. Verify inline and separate casts never draw together for the same actor slot. Verify the XP strip can use its own owner. Check low HP, shields, curved layouts and text-only MP.
+- [ ] With Hub enabled, edit colours, opacity, placement and size in all three windows. Verify changes appear without reopening. Confirm removing shared overrides restores legacy colours. Switch all existing themes including Liquid Crystal.
+- [ ] Verify combat and duty visibility, native target labels, manual native hides, controller targeting, and status icons. With native priority enabled, place a panel over a visible gauge, lock, and check the displayed panel moves when space permits. Disable the gauge and confirm the saved anchor returns. Check CP and GP after changing jobs.
+- [ ] With Profiles enabled, restore a saved profile and a backup, change jobs and switch character. Confirm independent saved appearance and layout associations. Unload Hub, Prism and HUD in different orders. Check that native controls retain their previous visibility.
+- [ ] Observe framework timings, IPC counts and configuration file writes at idle and during colour drags, including with all editors closed.
+
 # Sentinel HUD 0.8.13.0 live checks
 
 - [ ] Select Prism / Liquid Crystal under Appearance with Prism disabled. Check the header, navigation, buttons and text. Confirm the bars keep their saved colours.

@@ -32,6 +32,7 @@ internal static class Program
             Test("minimized reload and command reopening restore expanded dimensions", TestReload);
             Test("minimized Core header dragging retains expanded size", TestDragging);
             Test("Classic native collapse and theme switching retain geometry", TestClassic);
+            Test("Shared HUD ownership, material overrides and fallback", TestSharedHud);
             Test("Prism meter rendering and proportional clipped fills", TestPrismMeters);
             Test("arc paths, shields and wrapped text render at three widths/scales", TestArcRendering);
             Test("arc upper totals, lower values and independent text scaling", TestArcResourceText);
@@ -164,6 +165,53 @@ internal static class Program
         throw new InvalidOperationException("Missing native window: " + name + "/" + child);
     }
 
+    private static readonly HudLook TestFinish = new()
+    {
+        Background = 0xD0201100, Foreground = 0xFF41CE86, Text = 0xFFEEEEFF, Border = 0xFFF84280,
+        Glass = .8f, Frost = .4f, Glow = .3f, Gradient = .6f, Thickness = 2, Rounding = 4, Opacity = .55f,
+    };
+
+    private static void TestSharedHud()
+    {
+        foreach (var mode in Enum.GetValues<HudMode>())
+        foreach (var prismReady in new[] { true, false })
+        foreach (var hudActive in new[] { true, false })
+        {
+            var saved = new HudLook { Mode = mode, Foreground = 0xFF873D28 };
+            var decision = HudStudio.Resolve(saved, hudActive, prismReady, true, prismReady ? TestFinish : null);
+            Check(decision.AllowHud == (mode is HudMode.Automatic or HudMode.Hud or HudMode.Combined),
+                "Incorrect replacement permission.");
+            Check(decision.UsePrism == (prismReady && mode != HudMode.Native && !(hudActive && decision.AllowHud)),
+                "Native and replacement styles were both active, or fallback was lost.");
+            Check(decision.Look.Foreground == saved.Foreground && saved.Border == null,
+                "Shared palette overwrote a saved override.");
+            if (mode == HudMode.Combined && prismReady && hudActive)
+                Check(decision.Look.Border == TestFinish.Border, "Combined mode missed its palette.");
+        }
+        Check(!PrismMeter.HasFinish(new()) && PrismMeter.HasFinish(TestFinish),
+            "An unconfigured resource lost its saved style.");
+        Check(PrismMeter.ColourOr(null, Vector4.UnitX) == Vector4.UnitX &&
+            PrismMeter.ColourOr(0xFF0000FF, Vector4.Zero) == new Vector4(1, 0, 0, 1), "ABGR conversion failed.");
+        InContext(() =>
+        {
+            ImGui.NewFrame();
+            ImGui.SetNextWindowSize(new Vector2(520f, 420f));
+            ImGui.Begin("Shared HUD finishes", ImGuiWindowFlags.NoSavedSettings);
+            var draw = ImGui.GetWindowDrawList();
+            var pos = ImGui.GetCursorScreenPos();
+            foreach (var look in new[] { TestFinish, TestFinish with { Opacity = 0f, Thickness = 0f, Glass = 0f } })
+            {
+                var count = draw.VtxBuffer.Size;
+                PrismMeter.Draw(draw, pos, pos + new Vector2(260, 20), PrismMeter.Standard,
+                    ShieldBarPolicy.Calculate(.4f, .25f), Vector4.One, Vector4.UnitW, 1f, look);
+                Check(draw.VtxBuffer.Size > count, "Transparent background suppressed the live meter.");
+                pos.Y += 30;
+            }
+            ImGui.End();
+            ImGui.Render();
+        });
+    }
+
     private static void TestPrismMeters()
     {
         InContext(() =>
@@ -216,7 +264,8 @@ internal static class Program
                 BarStyle = HudBarStyle.Arc, Width = width, ArcOrientation = orientation,
                 ArcHeight = 240f, BarHeight = 34f,
             };
-            for (var frame = 0; frame < 3; frame++)
+            var savedModule = JsonSerializer.Serialize(module);
+            for (var frame = 0; frame < 4; frame++)
             {
                 ImGui.NewFrame();
                 ImGui.SetNextWindowPos(new Vector2(40f, 40f));
@@ -231,7 +280,9 @@ internal static class Program
                     new Vector4(0.2f, 0.8f, 0.3f, 1f), new Vector4(0.2f, 0.4f, 1f, 1f),
                     new Vector4(0.2f, 0.6f, 1f, 1f),
                     frame == 1 ? PrismBarPalette.Parse("5266CD|0898FF|1") : null,
-                    frame == 2 ? PrismBarPalette.Parse("22282D|23CC99|3") : null);
+                    frame == 2 ? PrismBarPalette.Parse("22282D|23CC99|3") : null,
+                    frame == 3 ? TestFinish : null);
+                Check(savedModule == JsonSerializer.Serialize(module), "A shared finish mutated the saved HUD layout.");
                 Check(ImGui.GetCursorScreenPos().Y >= start.Y + 240f * scale,
                     "Arc rendering did not reserve its full height.");
                 Check(renderer.HeaderBounds.Visible, "Integrated name/level header disappeared.");
@@ -251,10 +302,13 @@ internal static class Program
                     && renderer.MpTextBounds.Maximum.X <= rightEdge + 1f, "Resource readout overflows the module.");
                 if (frame > 0)
                 {
-                    AssertTextColour(renderer.HpTextBounds, new Vector4(0.2f, 0.8f, 0.3f, 0.8f));
-                    AssertTextColour(renderer.HpPercentageBounds, new Vector4(0.2f, 0.8f, 0.3f, 0.8f));
-                    AssertTextColour(renderer.MpTextBounds, new Vector4(0.2f, 0.4f, 1f, 0.8f));
-                    AssertTextColour(renderer.MpPercentageBounds, new Vector4(0.2f, 0.4f, 1f, 0.8f));
+                    var sharedText = new Vector4(1f, 238f / 255f, 238f / 255f, .8f);
+                    var hp = frame == 3 ? sharedText : new Vector4(0.2f, 0.8f, 0.3f, 0.8f);
+                    var mp = frame == 3 ? sharedText : new Vector4(0.2f, 0.4f, 1f, 0.8f);
+                    AssertTextColour(renderer.HpTextBounds, hp);
+                    AssertTextColour(renderer.HpPercentageBounds, hp);
+                    AssertTextColour(renderer.MpTextBounds, mp);
+                    AssertTextColour(renderer.MpPercentageBounds, mp);
                     var fringe = false;
                     var band = renderer.GetHitBand(12);
                     var vertices = ImGui.GetWindowDrawList().VtxBuffer;

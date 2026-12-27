@@ -35,7 +35,8 @@ public sealed class ArcHudRenderer
     public void Draw(HudModuleConfiguration module, HudModuleKind kind, float scale, float opacity,
         float hp, float shield, float mp, bool showMp, ArcReadout text,
         Vector4 hpColour, Vector4 mpColour, Vector4 shieldColour,
-        PrismBarPalette? hpStyle = null, PrismBarPalette? mpStyle = null)
+        PrismBarPalette? hpStyle = null, PrismBarPalette? mpStyle = null,
+        HudLook? look = null, float globalOpacity = 1f)
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = Math.Max(80f, ImGui.GetContentRegionAvail().X);
@@ -57,7 +58,8 @@ public sealed class ArcHudRenderer
         var headerHeight = Measure(text.Name, headerWidth) + Measure(text.Metadata, headerWidth);
         var distanceHeight = Measure(text.Distance, headerWidth);
         float hpHeight, mpHeight, extraHeight, maximumHeight;
-        var resourceScale = scale * module.ArcTextScale;
+        var labelScale = scale * (look?.TextScale ?? 1f);
+        var resourceScale = labelScale * module.ArcTextScale;
         ImGui.SetWindowFontScale(resourceScale);
         try
         {
@@ -66,7 +68,7 @@ public sealed class ArcHudRenderer
             mpHeight = Math.Max(Measure(text.Mp, outsideWidth), Measure(text.MpPercentage, headerWidth));
             extraHeight = Math.Max(Measure(text.Shield, outsideWidth), distanceHeight);
         }
-        finally { ImGui.SetWindowFontScale(scale); }
+        finally { ImGui.SetWindowFontScale(labelScale); }
         var resourcesHeight = hpHeight + mpHeight + extraHeight;
         var bodyHeight = Math.Max(arcHeight,
             Math.Max(headerHeight + gap, maximumHeight + gap) + resourcesHeight + gap);
@@ -79,32 +81,45 @@ public sealed class ArcHudRenderer
         var savedFlags = draw.Flags;
         var background = new Vector4(0.025f, 0.03f, 0.045f, 0.94f);
         var border = new Vector4(0.38f, 0.40f, 0.46f, module.BorderOpacity);
-        var hpBorder = (hpStyle?.Rim ?? border) with { W = module.BorderOpacity };
-        var mpBorder = (mpStyle?.Rim ?? border) with { W = module.BorderOpacity };
+        var hpBorder = PrismMeter.ColourOr(look?.Border, (hpStyle?.Rim ?? border) with { W = module.BorderOpacity });
+        var mpBorder = PrismMeter.ColourOr(look?.Border, (mpStyle?.Rim ?? border) with { W = module.BorderOpacity });
+        var thickness = look?.Thickness ?? (module.BorderEnabled ? 1f : 0f);
+        var gradient = look?.Gradient ?? 1f;
+        var trackOpacity = look?.Opacity is float a ? a * globalOpacity : opacity;
+        Vector4 Track(PrismBarPalette? palette) =>
+            PrismMeter.Frost(PrismMeter.ColourOr(look?.Background, palette?.Track ?? background), look);
         draw.Flags &= ~ImDrawListFlags.AntiAliasedFill;
         try
         {
-            if (module.BorderEnabled)
+            if (look?.Glow is float glow && glow > 0)
             {
-                Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpBorder, opacity), geometry.Thickness + 2f);
+                Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpBorder, glow * opacity * .35f),
+                    geometry.Thickness + 2f * thickness + 4f);
                 if (showMp) Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f,
-                    Colour(mpBorder, opacity), geometry.Thickness * 0.5f + 2f);
+                    Colour(mpBorder, glow * opacity * .35f), geometry.Thickness * .5f + 2f * thickness + 4f);
             }
-            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpStyle?.Track ?? background, opacity), geometry.Thickness);
+            if (thickness > 0)
+            {
+                Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(hpBorder, opacity), geometry.Thickness + 2f * thickness);
+                if (showMp) Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f,
+                    Colour(mpBorder, opacity), geometry.Thickness * 0.5f + 2f * thickness);
+            }
+            Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Colour(Track(hpStyle), trackOpacity), geometry.Thickness);
             var fill = ShieldBarPolicy.Calculate(hp, shield);
-            Fill(draw, ArcOrigin, geometry.Hp, 0f, fill.HealthEnd, Colour(hpColour, opacity), geometry.Thickness, true);
+            Fill(draw, ArcOrigin, geometry.Hp, 0f, fill.HealthEnd, Colour(hpColour, opacity), geometry.Thickness, true, gradient: gradient);
             if (fill.HasOverlay) Fill(draw, ArcOrigin, geometry.Hp, fill.ShieldOverlayStart,
-                fill.HealthEnd, Colour(shieldColour, opacity), geometry.Thickness, true);
+                fill.HealthEnd, Colour(shieldColour, opacity), geometry.Thickness, true, gradient: gradient);
             if (fill.HasExtension) Fill(draw, ArcOrigin, geometry.Hp, fill.HealthEnd,
-                fill.ShieldExtensionEnd, Colour(shieldColour, opacity), geometry.Thickness, true);
+                fill.ShieldExtensionEnd, Colour(shieldColour, opacity), geometry.Thickness, true, gradient: gradient);
             uint Gloss(PrismBarPalette? style) => Colour(new Vector4(1f, 1f, 1f,
-                style is { } linked ? .22f + linked.Quality * .05f : .1f), opacity);
+                look?.Glass is float glass ? glass * .45f :
+                    style is { } linked ? .22f + linked.Quality * .05f : .1f), opacity);
             Fill(draw, ArcOrigin, geometry.Hp, 0f, 1f, Gloss(hpStyle), geometry.Thickness * 0.12f, false, -geometry.Thickness * 0.22f);
             if (showMp)
             {
-                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Colour(mpStyle?.Track ?? background, opacity), geometry.Thickness * 0.5f);
+                Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Colour(Track(mpStyle), trackOpacity), geometry.Thickness * 0.5f);
                 Fill(draw, ArcOrigin, geometry.Mp, 0f, Math.Clamp(mp, 0f, 1f),
-                    Colour(mpColour, opacity), geometry.Thickness * 0.5f, true);
+                    Colour(mpColour, opacity), geometry.Thickness * 0.5f, true, gradient: gradient);
                 Fill(draw, ArcOrigin, geometry.Mp, 0f, 1f, Gloss(mpStyle), geometry.Thickness * 0.06f, false, -geometry.Thickness * 0.11f);
             }
         }
@@ -138,7 +153,7 @@ public sealed class ArcHudRenderer
                 y = origin.Y + resourcesY + hpHeight + (mpHeight - Measure(text.MpPercentage, headerWidth)) * 0.5f;
                 MpPercentageBounds = Line(text.MpPercentage, mpColour, insideX, headerWidth, right, ref y);
             }
-            finally { ImGui.SetWindowFontScale(scale); }
+            finally { ImGui.SetWindowFontScale(labelScale); }
             y = origin.Y + resourcesY + hpHeight + mpHeight;
             Line(text.Distance, new Vector4(0.72f, 0.74f, 0.79f, 1f),
                 insideX, headerWidth, right, ref y);
@@ -157,7 +172,7 @@ public sealed class ArcHudRenderer
             var textWidth = Math.Min(available, ImGui.CalcTextSize(value, false, available + 1f).X);
             ImGui.SetCursorScreenPos(new Vector2(origin.X + x + (alignRight ? available - textWidth : 0f), y));
             ImGui.PushTextWrapPos(naturalWidth <= available ? -1f : ImGui.GetCursorPosX() + available + 1f);
-            try { ImGui.TextColored(colour, value); }
+            try { ImGui.TextColored(PrismMeter.ColourOr(look?.Text, colour), value); }
             finally { ImGui.PopTextWrapPos(); }
             var bounds = new ArcTextBounds(ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
             y = ImGui.GetCursorScreenPos().Y;
@@ -172,16 +187,16 @@ public sealed class ArcHudRenderer
     }
 
     private static void Fill(ImDrawListPtr draw, Vector2 origin, ReadOnlySpan<Vector2> points,
-        float start, float end, uint colour, float thickness, bool liquid = false, float offset = 0f)
+        float start, float end, uint colour, float thickness, bool liquid = false, float offset = 0f, float gradient = 1f)
     {
         start = Math.Clamp(start, 0f, 1f);
         end = Math.Clamp(end, 0f, 1f);
         if (end <= start) return;
         var first = start * ArcBarGeometry.Segments;
         var last = end * ArcBarGeometry.Segments;
-        var left = liquid ? Shade(colour, 0.62f) : colour;
-        var middle = liquid ? Shade(colour, 1.08f) : colour;
-        var right = liquid ? Shade(colour, 0.75f) : colour;
+        var left = liquid ? Shade(colour, 1f - .38f * gradient) : colour;
+        var middle = liquid ? Shade(colour, 1f + .08f * gradient) : colour;
+        var right = liquid ? Shade(colour, 1f - .25f * gradient) : colour;
         var half = thickness * 0.5f;
         for (var i = (int)first; i < last; i++)
         {

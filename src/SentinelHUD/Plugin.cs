@@ -159,6 +159,9 @@ public sealed partial class Plugin : IDalamudPlugin
         lifetime.Add(() => CommandManager.RemoveHandler(CommandName));
 
         lifetime.Add(SentinelCore.UI.Appearance.Attach(PluginInterface, "SentinelHUD"));
+        lifetime.Add(SentinelCore.UI.HudStudio.Connect(PluginInterface, "SentinelHUD",
+            Framework, ClientState, PlayerState, configurationWindow.DrawHudInspection));
+        ReportReplacements();
         PluginInterface.UiBuilder.Draw += Draw;
         PluginInterface.UiBuilder.OpenConfigUi += OpenConfiguration;
         PluginInterface.UiBuilder.OpenMainUi += OpenConfiguration;
@@ -205,6 +208,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         try
         {
+            configurationWindow.FinishSharedDrag();
             hudRenderer.Draw();
             windows.Draw();
             configuration.FlushIfDue();
@@ -219,6 +223,18 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
+    private HudReplacements? reportedReplacements;
+
+    // Local controls, commands and restored layouts all flow through Current.
+    // Publish changes only. Never announce a transient combat/target visibility change.
+    private void ReportReplacements()
+    {
+        var enabled = SharedHudPolicy.Configured(configuration.Current);
+        if (reportedReplacements == enabled) return;
+        SentinelCore.UI.HudStudio.ReportHud(SharedHudPolicy.Components(enabled));
+        reportedReplacements = enabled;
+    }
+
     private void OnFrameworkUpdate(IFramework _)
     {
         try
@@ -226,6 +242,7 @@ public sealed partial class Plugin : IDalamudPlugin
             SelectTrackerCharacter();
             CheckLayout();
             hudRenderer.UpdateGameState();
+            ReportReplacements();
         }
         catch (Exception exception)
         {
