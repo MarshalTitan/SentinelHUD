@@ -1,4 +1,8 @@
-# Sentinel HUD 0.8.15.1
+# Sentinel HUD 0.8.15.2
+
+HUD module settings now use the window that opened them. In Prism or Hub, Obsidian rows, switches, sliders, dropdowns and headings work before HUD has opened. Modern 2 stays available. No player bars, visibility preferences or saved layouts change.
+
+## Sentinel HUD 0.8.15.1
 
 - The player panel and separate player cast bar now draw before optional overlays. Diagnostics show HP, MP, cast and XP outcomes separately, including a missing player, visibility conditions, native renderer selection, covered areas, inactive casts and missing XP totals.
 - Standard and curved displays use the saved panel width, measured height and current viewport. Native window priority checks for hidden or recycled windows and subtracts their visible bounds from rendering and input. Position corrections never rewrite saved anchors.

@@ -31,7 +31,6 @@ public sealed partial class ConfigurationWindow
         }
     }
 
-    private bool drawingInspector;
     private sealed record SharedDrag(string Component, ulong Character, HudLook Original, HudLook Value, HudLook Effective);
     private SharedDrag? sharedDrag;
 
@@ -73,69 +72,64 @@ public sealed partial class ConfigurationWindow
     // same coordinator as /shud. Do not open our window or re-enter the studio.
     internal bool DrawHudInspection(string id)
     {
-        if (drawingInspector || !Plugin.Framework.IsInFrameworkUpdateThread
+        if (disposed || !Plugin.Framework.IsInFrameworkUpdateThread
             || id is not ("parameters" or "target" or "focus" or "casts" or "experience"))
             return false;
+        return controlTheme.Inspect(id, configuration.Current, fonts,
+            pluginInterface.UiBuilder.ShouldUseReducedMotion, drawInspection);
+    }
+
+    private void DrawInspectionControls(string id)
+    {
         var c = configuration.Current;
-        drawingInspector = true;
-        ImGui.PushID("HUD.Inspector." + id);
-        try
+        DrawToggle("Enable Sentinel HUD", c.Enabled, value => Update(root => root.Enabled = value));
+        DrawMutedText("These are your saved HUD module and layout settings. Rendering mode controls where they take effect.");
+        if (DrawActionButton(c.Locked ? "Unlock HUD layout" : "Lock HUD layout"))
         {
-            DrawToggle("Enable Sentinel HUD", c.Enabled, value => Update(root => root.Enabled = value));
-            DrawMutedText("These are your saved HUD module and layout settings. Rendering mode controls where they take effect.");
-            if (DrawActionButton(c.Locked ? "Unlock HUD layout" : "Lock HUD layout"))
-            {
-                Update(root => root.SetHudLock(!root.Locked));
-                renderer.RequestRepositionAll();
-            }
-            if (id is "parameters" or "experience" or "casts")
-            {
-                DrawToggle("Respect Native Windows",c.RespectNativeWindows,
-                    value => Update(root => root.RespectNativeWindows = value));
-                ImGui.TextUnformatted("Global opacity");
-                DrawGlobalOpacityControl();
-                ImGui.TextUnformatted("Global scale");
-                DrawGlobalScaleControl();
-                DrawBarStatus();
-            }
-            switch (id)
-            {
-                case "parameters":
-                    DrawPlayer();
-                    DrawStudioPosition(HudModuleKind.Player);
-                    break;
-                case "target":
-                    DrawTarget();
-                    DrawStudioPosition(HudModuleKind.Target);
-                    break;
-                case "focus":
-                    DrawFocusTarget();
-                    DrawStudioPosition(HudModuleKind.FocusTarget);
-                    break;
-                case "casts":
-                    DrawMutedText("Separate bars have independent positions. An enabled separate bar replaces the inline cast for that actor. Configure attached bars under Player, Target or Focus.");
-                    DrawSeparateCastSettings(HudModuleKind.PlayerCast, c.PlayerCast);
-                    DrawStudioPosition(HudModuleKind.PlayerCast);
-                    DrawSeparateCastSettings(HudModuleKind.TargetCast, c.TargetCast);
-                    DrawStudioPosition(HudModuleKind.TargetCast);
-                    break;
-                case "experience":
-                    DrawToggle("Enable player module", c.Player.Enabled, value => Update(root => root.Player.Enabled = value));
-                    DrawToggle("Show XP bar", c.Player.ShowExperience, value => Update(root => root.Player.ShowExperience = value));
-                    DrawMutedText("XP follows the player module's position, size and visibility. The game must report a valid experience total.");
-                    DrawModuleSizeLayout(HudModuleKind.Player, c.Player);
-                    DrawStudioPosition(HudModuleKind.Player);
-                    break;
-            }
-            if (id != "casts" && ImGui.CollapsingHeader("HUD resource colours and Prism links"))
-                DrawHudColours();
-            return true;
+            Update(root => root.SetHudLock(!root.Locked));
+            renderer.RequestRepositionAll();
         }
-        finally
+        if (id is "parameters" or "experience" or "casts")
         {
-            ImGui.PopID();
-            drawingInspector = false;
+            DrawToggle("Respect Native Windows",c.RespectNativeWindows,
+                value => Update(root => root.RespectNativeWindows = value));
+            ImGui.TextUnformatted("Global opacity");
+            DrawGlobalOpacityControl();
+            ImGui.TextUnformatted("Global scale");
+            DrawGlobalScaleControl();
+            DrawBarStatus();
         }
+        switch (id)
+        {
+            case "parameters":
+                DrawPlayer();
+                DrawStudioPosition(HudModuleKind.Player);
+                break;
+            case "target":
+                DrawTarget();
+                DrawStudioPosition(HudModuleKind.Target);
+                break;
+            case "focus":
+                DrawFocusTarget();
+                DrawStudioPosition(HudModuleKind.FocusTarget);
+                break;
+            case "casts":
+                DrawMutedText("Separate bars have independent positions. An enabled separate bar replaces the inline cast for that actor. Configure attached bars under Player, Target or Focus.");
+                DrawSeparateCastSettings(HudModuleKind.PlayerCast, c.PlayerCast);
+                DrawStudioPosition(HudModuleKind.PlayerCast);
+                DrawSeparateCastSettings(HudModuleKind.TargetCast, c.TargetCast);
+                DrawStudioPosition(HudModuleKind.TargetCast);
+                break;
+            case "experience":
+                DrawToggle("Enable player module", c.Player.Enabled, value => Update(root => root.Player.Enabled = value));
+                DrawToggle("Show XP bar", c.Player.ShowExperience, value => Update(root => root.Player.ShowExperience = value));
+                DrawMutedText("XP follows the player module's position, size and visibility. The game must report a valid experience total.");
+                DrawModuleSizeLayout(HudModuleKind.Player, c.Player);
+                DrawStudioPosition(HudModuleKind.Player);
+                break;
+        }
+        if (id != "casts" && ImGui.CollapsingHeader("HUD resource colours and Prism links"))
+            DrawHudColours();
     }
 
     private void DrawStudioPosition(HudModuleKind kind)

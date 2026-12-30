@@ -247,3 +247,7 @@ Screenshots will be added after the first in-game layout and colour pass.
 - Focus Target's Target can only resolve actors currently exposed in the client object table. The row clears immediately when resolution fails, and click-to-target refuses actors that have vanished or are not currently targetable.
 - Live native rendering, terrain collision, camera behavior, controller safety and full restart persistence require in-game testing because automated CI cannot launch FFXIV.
 
+
+## 0.8.15.2 · Appearance
+
+HUD module settings now use the window that opened them. In Prism or Hub, Obsidian rows, switches, sliders, dropdowns and headings work before HUD has opened. Modern 2 stays available. No player bars, visibility preferences or saved layouts change.

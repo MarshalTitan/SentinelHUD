@@ -32,6 +32,7 @@ internal static partial class Program
             Test("minimized reload and command reopening restore expanded dimensions", TestReload);
             Test("minimized Core header dragging retains expanded size", TestDragging);
             Test("Classic native collapse and theme switching retain geometry", TestClassic);
+            Test("Embedded HUD themes, control colours, first-open order and restoration", TestEmbeddedThemes);
             Test("Player windows, casts, XP, arc and automatic fallback", TestPlayerWindows);
             Test("Shared HUD ownership, material overrides and fallback", TestSharedHud);
             Test("Prism meter rendering and proportional clipped fills", TestPrismMeters);

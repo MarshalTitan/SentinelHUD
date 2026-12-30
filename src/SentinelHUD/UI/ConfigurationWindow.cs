@@ -98,7 +98,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         value => Update(c => c.Appearance.WindowOpacity = value), () => configuration.SaveNow());
     private int selectedLayoutModule;
     private string currencySearch = string.Empty;
-    private bool modernThemeActive;
+    private readonly HudControlTheme controlTheme;
+    private readonly Action<string> drawInspection;
     private IDisposable? activeClassicStyleScope;
     private bool disposed;
     private readonly Dictionary<string, (float Width, float FontSize, float TextWidth, string Text)> wrappedLabels = new();
@@ -113,6 +114,8 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         : base("Sentinel HUD Configuration##SentinelHUD-Configuration")
     {
         this.configuration = configuration;
+        controlTheme = new HudControlTheme(modernShellState.Motion);
+        drawInspection = DrawInspectionControls;
         modernWindowState = new SentinelHudModernWindowState(configuration.Current.Appearance.ModernWindow,
             SentinelModernAppLayoutOptions.Compact.HeaderHeight);
         this.renderer = renderer;
@@ -149,20 +152,18 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         activeClassicStyleScope = null;
         modernStyle.Pop();
         PopObsidian();
-        var theme = (ConfigurationWindowTheme)Appearance.Resolve((int)configuration.Current.Appearance.ConfigurationTheme);
-        obsidianActive = theme == ConfigurationWindowTheme.Obsidian;
-        modernThemeActive = obsidianActive || theme == ConfigurationWindowTheme.SentinelModern;
-        if (!modernThemeActive && modernWindowState.IsMinimized)
+        controlTheme.PrepareWindow(configuration.Current.Appearance.ConfigurationTheme);
+        if (!controlTheme.Modern && modernWindowState.IsMinimized)
         {
             modernWindowState.Expand();
             PersistModernWindow();
         }
-        SentinelWindowOpacity.Prepare(configuration.Current.Appearance.WindowOpacity, modernThemeActive);
-        ModernWindowPresentation.Prepare(this, modernWindowState, modernThemeActive,
+        SentinelWindowOpacity.Prepare(configuration.Current.Appearance.WindowOpacity, controlTheme.Modern);
+        ModernWindowPresentation.Prepare(this, modernWindowState, controlTheme.Modern,
             classicWindowFlags, ClassicMinimumWindowSize);
-        if (modernThemeActive)
+        if (controlTheme.Modern)
         {
-            if (obsidianActive)
+            if (controlTheme.Obsidian)
             {
                 Flags |= ImGuiWindowFlags.NoBackground;
                 if (!modernWindowState.IsMinimized)
@@ -178,7 +179,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                 }
                 obsidianStyle = ObsidianStyle.Push(configuration.Current.Design, fonts);
             }
-            modernStyle.PushAppShell(ControlScale);
+            modernStyle.PushAppShell(controlTheme.Scale);
         }
         else
         {
@@ -199,9 +200,9 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     public override void Draw()
     {
-        if (modernThemeActive)
+        if (controlTheme.Modern)
         {
-            if (obsidianActive)
+            if (controlTheme.Obsidian)
                 DrawObsidianShell();
             else
                 DrawModernShell();
@@ -288,7 +289,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         var page = modernNavigation.ContentPage;
         var (title, description) = GetModernPageMetadata(page);
-        if (!obsidianActive)
+        if (!controlTheme.Obsidian)
         {
             SentinelModernUi.PageHeading(title, description);
             ImGui.Spacing();
@@ -374,7 +375,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     private void DrawModernGeneral()
     {
-        var scale = ControlScale;
+        var scale = controlTheme.Scale;
         SentinelModernUi.SectionHeader("Global HUD");
         DrawToggle("Enable Sentinel HUD", configuration.Current.Enabled, value => Update(c => c.Enabled = value));
         if (DrawToggle("Lock HUD", configuration.Current.Locked, value => Update(c => c.SetHudLock(value))))
@@ -416,7 +417,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                     ? SentinelModernPillTone.Ready
                     : SentinelModernPillTone.Warning),
             modernShellState.Motion,
-            ControlScale);
+            controlTheme.Scale);
 
     private void DrawGlobalScaleControl()
     {
@@ -544,7 +545,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         ecosystemStatus.Refresh();
         SentinelModernUi.SectionHeader("SENTINEL ECOSYSTEM");
-        companionCards.Draw(ecosystemStatus.Snapshot, ecosystemStatus.Current, ControlScale);
+        companionCards.Draw(ecosystemStatus.Snapshot, ecosystemStatus.Current, controlTheme.Scale);
         if (companionError != null) ImGui.TextWrapped(companionError);
         DrawMutedText(ecosystemStatus.StateDescription);
     }
@@ -586,6 +587,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         modernStyle.Dispose();
         PopObsidian();
         fonts.Dispose();
+        controlTheme.Dispose();
         modernShellState.Dispose();
     }
 
@@ -621,7 +623,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         var config = configuration.Current.Player;
         DrawModuleVisibility(HudModuleKind.Player, config);
-        if (!drawingInspector && ImGui.CollapsingHeader("Player bar diagnostics")) DrawBarStatus();
+        if (!controlTheme.Inspecting && ImGui.CollapsingHeader("Player bar diagnostics")) DrawBarStatus();
         DrawBarStyle(HudModuleKind.Player, config);
         DrawToggle("Show XP bar", config.ShowExperience, value => Update(c => c.Player.ShowExperience = value));
         if (config.ShowExperience)
@@ -1262,9 +1264,9 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         var next = colour.ToVector4(); var changed = false;
         const ImGuiColorEditFlags flags = ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.AlphaBar;
-        if (modernThemeActive)
+        if (controlTheme.Modern)
             DrawResponsiveSettingsRow("Encounter.Colour." + id, label, "RGBA picker / HEX input",
-                () => changed = ImGui.ColorEdit4("##Value", ref next, flags), 230f, ControlScale);
+                () => changed = ImGui.ColorEdit4("##Value", ref next, flags), 230f, controlTheme.Scale);
         else changed = ImGui.ColorEdit4(label + "##Encounter." + id, ref next, flags);
         if (changed) Update(c => setter(c, next));
         var preset = 0;
@@ -1308,11 +1310,11 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         if (ImGui.CollapsingHeader("Shared HUD studio"))
             HudStudio.Draw();
-        if (modernThemeActive)
+        if (controlTheme.Modern)
         {
             DrawSectionHeader("Configuration window");
             DrawThemeSelector();
-            if (obsidianActive)
+            if (controlTheme.Obsidian)
                 DrawObsidianSettings();
         }
         DrawHudColours();
@@ -1373,7 +1375,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             Update(c => c.SetHudLock(!c.Locked));
             renderer.RequestRepositionAll();
         }
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
             ImGui.SetNextItemWidth(220f);
         DrawComboSetting(
             "Layout.SelectedModule",
@@ -1831,7 +1833,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         ref int value,
         string[] choices)
     {
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
             return ImGui.Combo($"{label}##{id}", ref value, choices, choices.Length);
 
         var next = value;
@@ -1842,7 +1844,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             description,
             () => changed = ImGui.Combo("##Value", ref next, choices, choices.Length),
             controlWidth: 230f,
-            scale: ControlScale);
+            scale: controlTheme.Scale);
         value = next;
         return changed;
     }
@@ -1872,7 +1874,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         float maximum,
         string format)
     {
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
             return SettingSlider($"{label}##{id}", ref value, minimum, maximum, format);
 
         var next = value;
@@ -1883,7 +1885,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             description,
             () => changed = SettingSlider("##Value", ref next, minimum, maximum, format),
             controlWidth: 230f,
-            scale: ControlScale);
+            scale: controlTheme.Scale);
         value = next;
         return changed;
     }
@@ -1894,7 +1896,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         string? description,
         ref Vector3 value)
     {
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
             return ImGui.ColorEdit3($"{label}##{id}", ref value);
 
         var next = value;
@@ -1905,7 +1907,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
             description,
             () => changed = ImGui.ColorEdit3("##Value", ref next),
             controlWidth: 230f,
-            scale: ControlScale);
+            scale: controlTheme.Scale);
         value = next;
         return changed;
     }
@@ -1920,7 +1922,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     private bool OpenSection(string title)
     {
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
             return ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen);
         return SentinelModernControls.CollapsingSection(title);
     }
@@ -1942,7 +1944,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     private bool DrawToggle(string label, bool current, Action<bool> setter)
     {
-        if (modernThemeActive)
+        if (controlTheme.Modern)
         {
             var value = current;
             var separator = label.IndexOf("##", StringComparison.Ordinal);
@@ -1952,15 +1954,9 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
                 $"SentinelHUD.ToggleRow.{label}",
                 visibleLabel,
                 null,
-                () => changed = SentinelModernSwitch.Draw(
-                    $"SentinelHUD.Toggle.{label}",
-                    value ? "On" : "Off",
-                    ref value,
-                    modernShellState.Motion,
-                    ControlScale,
-                    width: 100f),
+                () => changed = controlTheme.DrawSwitch(label, ref value),
                 controlWidth: 100f,
-                scale: ControlScale);
+                scale: controlTheme.Scale);
             if (!changed)
                 return false;
             setter(value);
@@ -1976,7 +1972,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
 
     private void DrawSectionHeader(string title)
     {
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
         {
             SentinelUi.SectionHeader(title);
             return;
@@ -1988,7 +1984,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     private void DrawMutedText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (!modernThemeActive)
+        if (!controlTheme.Modern)
         {
             ImGui.TextDisabled(text);
             return;
@@ -2006,7 +2002,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     }
 
     private void Update(Action<Configuration> mutation)
-        => configuration.Update(mutation, drawingInspector ? TimeSpan.FromMilliseconds(250) : null);
+        => configuration.Update(mutation, controlTheme.Inspecting ? TimeSpan.FromMilliseconds(250) : null);
 
     private static HudModuleConfiguration GetModule(Configuration config, HudModuleKind kind)
         => kind switch

@@ -35,8 +35,6 @@ public sealed partial class ConfigurationWindow
     private readonly Action<ObsidianCanvas> drawObsidianPage;
     private readonly Action saveDesign;
     private ObsidianStyle.Scope obsidianStyle;
-    private bool obsidianActive;
-    private float ControlScale => obsidianActive ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale;
 
     private void PopObsidian()
     {

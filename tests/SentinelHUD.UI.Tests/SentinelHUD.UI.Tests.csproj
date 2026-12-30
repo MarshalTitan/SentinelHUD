@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SentinelHUD.Core/SentinelHUD.Core.csproj" />
+    <Compile Include="../../src/SentinelHUD/UI/HudControlTheme.cs" Link="Consumer/HudControlTheme.cs" />
     <Compile Include="../../src/SentinelHUD/UI/ModernWindowPresentation.cs" Link="Consumer/ModernWindowPresentation.cs" />
     <Compile Include="../../src/SentinelHUD/UI/PrismMeter.cs" Link="Consumer/PrismMeter.cs" />
     <Compile Include="../../src/SentinelHUD/UI/ArcHudRenderer.cs" Link="Consumer/ArcHudRenderer.cs" />
