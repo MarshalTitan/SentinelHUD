@@ -7,6 +7,7 @@ using System.Globalization;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Player visibility gates, render receipts and native fallback", PlayerVisibilityTests.Run),
     ("Shared HUD capability changes and independent cast modules", SharedHudTests.Capabilities),
     ("Shared HUD avoids visible native gauges without rewriting layout", SharedHudTests.NativePlacement),
     ("Prism palette validation, throttle, fallback and reconnect", PrismBarTests.Palette),

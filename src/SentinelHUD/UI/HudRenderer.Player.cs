@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using SentinelCore.Diagnostics;
 using SentinelCore.UI;
 using SentinelHUD.Core;
 

@@ -8,7 +8,7 @@ using SentinelCore.UI;
 using SentinelHUD.Core;
 using SentinelHUD.UI;
 
-internal static class Program
+internal static partial class Program
 {
     private static int passed;
     private static readonly Vector2 Position = new(145f, 95f);
@@ -32,6 +32,7 @@ internal static class Program
             Test("minimized reload and command reopening restore expanded dimensions", TestReload);
             Test("minimized Core header dragging retains expanded size", TestDragging);
             Test("Classic native collapse and theme switching retain geometry", TestClassic);
+            Test("Player windows, casts, XP, arc and automatic fallback", TestPlayerWindows);
             Test("Shared HUD ownership, material overrides and fallback", TestSharedHud);
             Test("Prism meter rendering and proportional clipped fills", TestPrismMeters);
             Test("arc paths, shields and wrapped text render at three widths/scales", TestArcRendering);
