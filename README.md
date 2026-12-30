@@ -1,5 +1,9 @@
 # Sentinel HUD
 
+## Player bars in 0.8.15.1
+
+Use **Player → Player bar diagnostics** to see why each gauge is shown or hidden. The HUD module inspector in Prism and Hub opens the same controls. [Visibility, fallback and gameplay checks](docs/NATIVE_UI_RELEASE.md)
+
 ## Shared appearance · 0.8.15.0
 
 Open **/shud → Appearance → Shared HUD studio**. Change a resource, cast, target, focus or XP bar here or in the shared editor in Sentinel Prism or Sentinel Hub. When HUD is running, the embedded HUD controls use your actual modules and layout library. You can edit a HUD setup even while a different renderer owns the element.

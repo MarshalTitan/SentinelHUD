@@ -391,18 +391,22 @@ public sealed partial class HudRenderer
             if (ExperienceState == BarState.Pending && experience is { } gauge)
             {
                 var before = ImGui.GetWindowDrawList().IdxBuffer.Size;
+                var xpStart = ImGui.GetCursorScreenPos();
                 DrawExperience(player,gauge);
+                xpArea = ContentBounds(xpStart);
                 if (ImGui.GetWindowDrawList().IdxBuffer.Size > before) painted |= HudReplacements.Experience;
             }
             if (!configuration.Current.PlayerCast.Enabled && CastState == BarState.Pending)
             {
                 var before = ImGui.GetWindowDrawList().IdxBuffer.Size;
+                var castStart = ImGui.GetCursorScreenPos();
                 if (playerCastSnapshot.IsCasting)
                     DrawCast(playerCastSnapshot,player,player.ShowCastName,player.ShowCastBar,
                         player.ShowCastPercentage,player.ShowCastRemainingTime);
                 else if (!configuration.Current.Locked)
                     DrawMeter(.62f,0f,player.BarHeight,"Cast preview",player.HpTextAlignment,
                         SentinelPalette.AccentBlue,Vector4.Zero,resourceLook:HudStudio.For("casts").Look);
+                castArea = ContentBounds(castStart);
                 if (ImGui.GetWindowDrawList().IdxBuffer.Size > before) painted |= HudReplacements.Casts;
             }
             return;
@@ -438,8 +442,8 @@ public sealed partial class HudRenderer
             if (!attachmentsOnly && data.IsCombatJob(owner) && owner.MaxMp > 0 &&
                 root.Player.MpDisplay is MpDisplayMode.BarOnly or MpDisplayMode.BarAndText)
                 own |= HudReplacements.Parameters;
-            if (experience != null && !ExperienceFromPlayer) own |= HudReplacements.Experience;
-            if (!root.PlayerCast.Enabled && playerCastSnapshot.IsCasting && root.Player.ShowCastBar && ShowCasts)
+            if (experience != null) own |= HudReplacements.Experience;
+            if (CastPresentationPolicy.ShowAttached(root.Player,root.PlayerCast) && playerCastSnapshot.IsCasting && root.Player.ShowCastBar && ShowCasts)
                 own |= HudReplacements.Casts;
         }
         if (kind == HudModuleKind.PlayerCast && root.PlayerCast.ShowCastBar) own |= HudReplacements.Casts;
@@ -606,15 +610,23 @@ public sealed partial class HudRenderer
             return;
         }
         if (config.BarStyle == HudBarStyle.Arc)
+        {
             DrawActorArc(actor, character, HudModuleKind.Player, config, config.MpDisplay,
                 config.ShieldDisplay, config.ShowName, config.ShowLevel, config.ShowJob, config.ShowRole);
+            hpArea = ArcBounds(false);
+            mpArea = ArcBounds(true);
+        }
         else
         {
             DrawCompactHeader(actor, character, config.ShowName, config.ShowJob, config.ShowRole,
                 config.ShowLevel, true);
+            var hpStart = ImGui.GetCursorScreenPos();
             DrawHealth(character, actor, HudModuleKind.Player, config, config.ShieldDisplay);
+            hpArea = ContentBounds(hpStart);
             DrawShieldText(character, config.ShieldDisplay);
+            var mpStart = ImGui.GetCursorScreenPos();
             DrawMp(character, config, config.MpDisplay);
+            mpArea = ContentBounds(mpStart);
         }
         if (ImGui.GetWindowDrawList().IdxBuffer.Size > start) painted |= HudReplacements.Parameters;
         DrawAttachedMeters(actor, config);

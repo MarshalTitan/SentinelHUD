@@ -11,12 +11,11 @@ namespace SentinelHUD.Services;
 internal sealed class PlayerGaugeFallback : IDisposable
 {
     private readonly IAddonLifecycle lifecycle;
-    private readonly HudRendererSource source;
+    private readonly Func<Configuration> source;
     private readonly PlayerGaugeLease lease;
     private static readonly string[] Names = ["_ParameterWidget", "_Exp", "_CastBar"];
-    internal delegate Configuration HudRendererSource();
 
-    internal PlayerGaugeFallback(IAddonLifecycle lifecycle, PlayerGaugeLease lease, HudRendererSource source)
+    internal PlayerGaugeFallback(IAddonLifecycle lifecycle, PlayerGaugeLease lease, Func<Configuration> source)
     {
         this.lifecycle = lifecycle;
         this.source = source;
@@ -53,6 +52,6 @@ internal sealed class PlayerGaugeFallback : IDisposable
     public void Dispose()
     {
         lease.Clear();
-        lifecycle.UnregisterListener(AddonEvent.PreDraw, Before);
+        foreach (var name in Names) lifecycle.UnregisterListener(AddonEvent.PreDraw, name, Before);
     }
 }

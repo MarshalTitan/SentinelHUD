@@ -51,18 +51,25 @@ public sealed class HudDataService
         JobCategory.Tank or JobCategory.Healer or JobCategory.MeleeDps or JobCategory.PhysicalRangedDps
         or JobCategory.MagicalRangedDps or JobCategory.LimitedJob;
 
-    // Use the real, unsynced class level. Never invent a percentage on a
-    // limited job or carry the previous class's rested XP across job changes.
-    public ExperienceGauge? Experience(uint id)
+    // The XP addon can be hidden, initializing or still on the previous job.
+    // Ask the current player for both values. Do not synthesize a level cap
+    // from a generic XP table, especially on limited or level-synced jobs.
+    public static unsafe ExperienceGauge? Experience(uint id, out bool capped)
     {
-        var player = Plugin.PlayerState;
-        if (!player.IsLoaded || id == 0 || id > byte.MaxValue || player.ClassJob.RowId != id ||
-            !dataManager.GetExcelSheet<ClassJob>().TryGetRow(id,out var job) || job.IsLimitedJob) return null;
-        var level = player.GetClassJobLevel(job);
-        if (level <= 0 || !dataManager.GetExcelSheet<ParamGrow>().TryGetRow((uint)level,out var progress) ||
-            progress.ExpToNext <= 0) return null;
-        var current = player.GetClassJobExperience(job);
-        return current < 0 ? null : ExperienceGauge.Read(id,(byte)id,(uint)current,(uint)progress.ExpToNext,0);
+        capped = false;
+        if (id is 0 or > byte.MaxValue || !Plugin.PlayerState.IsLoaded || Plugin.PlayerState.ClassJob.RowId != id)
+            return null;
+        var state = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
+        if (state == null || !state->IsLoaded || state->CurrentClassJobId != id) return null;
+        var max = state->GetCurrentClassJobMaxLevel();
+        if (max > 0 && Plugin.PlayerState.Level >= max)
+        {
+            capped = true;
+            return null;
+        }
+        var needed = state->GetCurrentClassJobNeededExp();
+        var current = state->GetCurrentClassJobExp();
+        return ExperienceGauge.Read(id,state->CurrentClassJobId,current,needed,0);
     }
 
     public IGameObject? Target => Validate(targetManager.Target);

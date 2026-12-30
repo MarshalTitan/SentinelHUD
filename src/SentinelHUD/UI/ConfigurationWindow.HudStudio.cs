@@ -21,7 +21,9 @@ public sealed partial class ConfigurationWindow
             ImGui.TextWrapped($"Last player panel · {p.X:0}, {p.Y:0} · {size.X:0} × {size.Y:0} · opacity {c.GlobalOpacity * c.Player.Opacity:P0}");
         if (renderer.LastFailure.Length > 0)
             ImGui.TextWrapped("Native fallback · " + renderer.LastFailure);
-        if (renderer.HealthState is BarState.Clipped or BarState.Covered)
+        if (renderer.HealthState is BarState.Clipped or BarState.Covered ||
+            renderer.ManaState is BarState.Clipped or BarState.Covered ||
+            renderer.ExperienceState is BarState.Clipped or BarState.Covered)
         {
             var panel = ScreenRectangle.FromPositionSize(p,size);
             foreach (var window in renderer.NativeUiOcclusion.Windows)

@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using SentinelCore.Diagnostics;
 using SentinelCore.UI;
 using SentinelHUD.Core;
+using SentinelHUD.Services;
 
 namespace SentinelHUD.UI;
 
@@ -24,6 +25,29 @@ public sealed partial class HudRenderer
     private bool previewXp;
     private uint frameJob;
     private long nextError;
+    private ScreenRectangle hpArea, mpArea, xpArea, castArea;
+
+    private static ScreenRectangle ContentBounds(Vector2 start)
+    {
+        var width = Math.Max(1f,ImGui.GetContentRegionAvail().X);
+        return new(start.X,start.Y,start.X+width,Math.Max(start.Y+1,ImGui.GetCursorScreenPos().Y-ImGui.GetStyle().ItemSpacing.Y));
+    }
+
+    private ScreenRectangle ArcBounds(bool mana)
+    {
+        var count = ArcHitRegions.BandsPerTrack;
+        int first = mana ? count : 0;
+        if (playerArc.HitBandCount < first + count) return default;
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        for (int i=first;i<first+count;i++)
+        {
+            var band = playerArc.GetHitBand(i);
+            min = Vector2.Min(min,band.Minimum);
+            max = Vector2.Max(max,band.Maximum);
+        }
+        return new(min.X,min.Y,max.X,max.Y);
+    }
 
     private static BarState Owner(string id, BarState current)
     {
@@ -46,6 +70,7 @@ public sealed partial class HudRenderer
 
     private void DrawVitals(Configuration c, RuntimeVisibilityState runtime, ICharacter? player)
     {
+        hpArea = mpArea = xpArea = castArea = default;
         var moving = condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51];
         BarState Gate(HudModuleConfiguration m) => PlayerVisibility.Check(c.Enabled, gameGui.GameUiHidden,
             runtime.IsLoggedIn, moving, c.Locked, m, runtime.IsInCombat, runtime.IsInDuty, player != null);
@@ -95,7 +120,7 @@ public sealed partial class HudRenderer
             }
             catch (Exception e) { Failed(e); }
         }
-        PlayerVisible = PlayerVisibility.Visible(HealthState);
+        PlayerVisible = PlayerVisibility.Visible(HealthState) || PlayerVisibility.Visible(ManaState);
         if (separate && CastState == BarState.Pending)
         {
             try { DrawSeparateCast(HudModuleKind.PlayerCast, c.PlayerCast, c, player, runtime); }
@@ -106,11 +131,12 @@ public sealed partial class HudRenderer
         // The stock resource widget can also contain CP/GP. Do not take it over
         // unless both resources are represented for a combat job.
         var allowed = HudReplacements.None;
-        if (HealthState == BarState.Rendered && ManaState == BarState.Rendered && player.MaxHp > 0 &&
+        static bool Live(BarState state) => state is BarState.Rendered or BarState.Clipped;
+        if (Live(HealthState) && Live(ManaState) && player.MaxHp > 0 &&
             data.IsCombatJob(player) && c.Player.MpDisplay is MpDisplayMode.BarOnly or MpDisplayMode.BarAndText)
             allowed |= HudReplacements.Parameters;
-        if (ExperienceState == BarState.Rendered && !ExperienceFromPlayer) allowed |= HudReplacements.Experience;
-        if (CastState == BarState.Rendered && playerCastSnapshot.IsCasting &&
+        if (Live(ExperienceState)) allowed |= HudReplacements.Experience;
+        if (Live(CastState) && playerCastSnapshot.IsCasting &&
             (separate ? c.PlayerCast.ShowCastBar : c.Player.ShowCastBar)) allowed |= HudReplacements.Casts;
         Gauges.Publish(allowed & painted,frameJob,Environment.TickCount64);
     }
@@ -124,14 +150,15 @@ public sealed partial class HudRenderer
             bool loaded = addon != null && addon->RootNode != null;
             if (loaded && addon->ClassJob == job)
             {
-                if (addon->RequiredExp == 0) return BarState.NoExperience;
                 experience = ExperienceGauge.Read(job,addon->ClassJob,addon->CurrentExp,addon->RequiredExp,addon->RestedExp);
                 if (experience != null) return BarState.Pending;
             }
             // Never mix a prior job's native gauge with current player-state data.
-            experience = data.Experience(job);
+            experience = HudDataService.Experience(job,out bool capped);
+            if (capped) return BarState.NoExperience;
             ExperienceFromPlayer = experience != null;
             if (experience != null) return BarState.Pending;
+            if (loaded && addon->ClassJob == job && addon->RequiredExp == 0) return BarState.NoExperience;
             return !loaded ? BarState.MissingGauge : addon->ClassJob != job ? BarState.SwitchingJob : BarState.InvalidGauge;
         }
         catch { return BarState.MissingGauge; }
@@ -144,25 +171,28 @@ public sealed partial class HudRenderer
     {
         if (kind is not (HudModuleKind.Player or HudModuleKind.PlayerCast)) return;
         var area = ScreenRectangle.FromPositionSize(position,size);
-        var hit = NativeUiOcclusion.Mask.Intersects(area);
-        var covered = hit && NativeUiOcclusion.Mask.FullyCovers(area);
-        var visible = ScreenRectangle.FromPositionSize(origin,viewport).Intersects(area);
         var separate = kind == HudModuleKind.PlayerCast;
-        BarState Result(HudReplacements id, bool preview) =>
-            PlayerVisibility.Result(began, emitted && (painted & id) != 0,visible,covered,hit,preview);
+        BarState Result(HudReplacements id, bool preview, ScreenRectangle bounds)
+        {
+            if (!NativeUiOcclusionMask.Valid(bounds)) bounds = area;
+            var hit = NativeUiOcclusion.Mask.Intersects(bounds);
+            var covered = hit && NativeUiOcclusion.Mask.FullyCovers(bounds);
+            var visible = ScreenRectangle.FromPositionSize(origin,viewport).Intersects(bounds) && area.Intersects(bounds);
+            return PlayerVisibility.Result(began, emitted && (painted & id) != 0,visible,covered,hit,preview);
+        }
         if (!separate)
         {
             PanelPosition = position;
             PanelSize = size;
-            if (HealthState == BarState.Pending) HealthState = Result(HudReplacements.Parameters,!config.Locked);
+            if (HealthState == BarState.Pending) HealthState = Result(HudReplacements.Parameters,!config.Locked,hpArea);
             if (ManaState == BarState.Pending)
                 ManaState = config.Player.MpDisplay == MpDisplayMode.TextOnly && PlayerVisibility.Visible(HealthState)
-                    ? BarState.TextOnly : HealthState;
-            if (ExperienceState == BarState.Pending) ExperienceState = Result(HudReplacements.Experience,previewXp);
+                    ? BarState.TextOnly : Result(HudReplacements.Parameters,!config.Locked,mpArea);
+            if (ExperienceState == BarState.Pending) ExperienceState = Result(HudReplacements.Experience,previewXp,xpArea);
         }
         if (separate == config.PlayerCast.Enabled && CastState == BarState.Pending)
         {
-            CastState = Result(HudReplacements.Casts,!playerCastSnapshot.IsCasting);
+            CastState = Result(HudReplacements.Casts,!playerCastSnapshot.IsCasting,castArea);
             if (PlayerVisibility.Visible(CastState) && !(separate ? config.PlayerCast.ShowCastBar : config.Player.ShowCastBar))
                 CastState = BarState.TextOnly;
         }
