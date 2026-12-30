@@ -55,12 +55,15 @@ public static class SharedHudPolicy
         return result.ToArray();
     }
 
-    // Do not mutate game visibility. The same native widget may also hold CP, GP,
-    // target status icons or other information which the replacement cannot show.
-    // Move only the displayed rectangle, never the user's saved layout anchors.
+    // Remaining stock widgets may also hold CP, GP, target status icons or
+    // other information. Move only the displayed rectangle, never saved anchors.
     public static Vector2 AvoidNative(Vector2 position, Vector2 size, Vector2 origin, Vector2 viewport,
         ReadOnlySpan<ScreenRectangle> blockers)
     {
+        position = LayoutPolicy.KeepReachable(position, origin, viewport, size);
+        if (!LayoutPolicy.IsFinite(size) || size.X <= 0f || size.Y <= 0f ||
+            !LayoutPolicy.IsFinite(origin) || !LayoutPolicy.IsFinite(viewport) ||
+            size.X > viewport.X || size.Y > viewport.Y) return position;
         if (blockers.IsEmpty || !Overlaps(position, size, blockers)) return position;
         var best = position;
         var distance = float.MaxValue;
@@ -71,15 +74,27 @@ public static class SharedHudPolicy
             Consider(new(r.Left - size.X - 3f, position.Y), blockers);
             Consider(new(r.Right + 3f, position.Y), blockers);
         }
+        // A stock gauge on each axis can obstruct all four straight moves.
+        // Only inspect corners if those cheaper candidates all failed.
+        if (distance == float.MaxValue)
+        {
+            foreach (var x in blockers)
+            foreach (var y in blockers)
+            {
+                Consider(new(x.Left - size.X - 3f, y.Top - size.Y - 3f), blockers);
+                Consider(new(x.Right + 3f, y.Top - size.Y - 3f), blockers);
+                Consider(new(x.Left - size.X - 3f, y.Bottom + 3f), blockers);
+                Consider(new(x.Right + 3f, y.Bottom + 3f), blockers);
+            }
+        }
         return best;
 
         void Consider(Vector2 candidate, ReadOnlySpan<ScreenRectangle> obstacles)
         {
-            if (candidate.X < origin.X || candidate.Y < origin.Y
-                || candidate.X + size.X > origin.X + viewport.X || candidate.Y + size.Y > origin.Y + viewport.Y
-                || Overlaps(candidate, size, obstacles)) return;
+            if (!LayoutPolicy.IsFinite(candidate)) return;
+            candidate = Vector2.Clamp(candidate, origin, origin + (viewport - size));
             var d = Vector2.DistanceSquared(position, candidate);
-            if (d >= distance) return;
+            if (d >= distance || Overlaps(candidate, size, obstacles)) return;
             best = candidate;
             distance = d;
         }
@@ -87,7 +102,7 @@ public static class SharedHudPolicy
         static bool Overlaps(Vector2 p, Vector2 dimensions, ReadOnlySpan<ScreenRectangle> obstacles)
         {
             var bounds = ScreenRectangle.FromPositionSize(p, dimensions);
-            foreach (var r in obstacles) if (bounds.Intersects(r)) return true;
+            foreach (var r in obstacles) if (NativeUiOcclusionMask.Valid(r) && bounds.Intersects(r)) return true;
             return false;
         }
     }

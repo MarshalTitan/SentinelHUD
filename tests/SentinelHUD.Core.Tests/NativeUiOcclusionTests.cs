@@ -14,6 +14,7 @@ internal static class NativeUiOcclusionTests
         mask.Clip(source, pieces, scratch); Check(pieces.SequenceEqual(new[] { source }));
         mask.Add(new(40f, 40f, 70f, 80f)); mask.Clip(source, pieces, scratch);
         Check(pieces.Count == 4 && pieces.Sum(r => r.Width * r.Height) == 8800f);
+        Check(!mask.FullyCovers(source) && mask.FullyCovers(new(51f, 42f, 64f, 70f)));
         Check(mask.Contains(new Vector2(50f, 50f)) && !mask.Contains(new Vector2(70f, 50f)));
         Check(!mask.Intersects(new(70f, 40f, 90f, 80f)));
         mask.Add(new(35f, 50f, 90f, 90f));
@@ -22,6 +23,11 @@ internal static class NativeUiOcclusionTests
         VerifyCoverage(mask, source, pieces, scratch);
         mask.Add(new(-10f, -10f, 200f, 200f)); mask.Clip(source, pieces, scratch);
         Check(mask.Blockers.Count == 1 && pieces.Count == 0);
+        Check(mask.FullyCovers(source) && !mask.FullyCovers(default));
+        mask.Clear(); mask.Add(new(10f, 10f, 60f, 110f)); mask.Add(new(61f, 10f, 110f, 110f));
+        Check(!mask.FullyCovers(source));
+        mask.Add(new(60f, 10f, 61f, 110f));
+        Check(mask.FullyCovers(source));
         mask.Clear(); mask.Add(new(110f, 20f, 150f, 50f)); mask.Clip(source, pieces, scratch);
         Check(pieces.SequenceEqual(new[] { source }));
         var random = new Random(778);
@@ -40,6 +46,7 @@ internal static class NativeUiOcclusionTests
         List<ScreenRectangle> pieces, List<ScreenRectangle> scratch)
     {
         mask.Clip(source, pieces, scratch);
+        Check(mask.FullyCovers(source) == (pieces.Count == 0));
         for (var i = 0; i < pieces.Count; i++)
         {
             Check(NativeUiOcclusionMask.Valid(pieces[i]) && !mask.Intersects(pieces[i]));
@@ -68,6 +75,7 @@ internal static class NativeUiOcclusionTests
 
     public static void BoundsEvidence()
     {
+        GaugePlacement();
         var viewport = new ScreenRectangle(0f, 0f, 2048f, 803f);
         var achievement = new ScreenRectangle(16f, 72f, 700f, 550f);
         Check(!Select(new("InvisibleInputHelper", false, null, viewport, viewport), out _, out _));
@@ -94,9 +102,60 @@ internal static class NativeUiOcclusionTests
         var popup = new ScreenRectangle(600f, 100f, 850f, 460f);
         Check(Select(new("ContextMenu", false, null, popup, viewport), out selected, out source) && selected == popup);
         Check(Select(new("ContextSub", false, null, null, popup), out selected, out source) && selected == popup);
+        var wrapper = new ScreenRectangle(0f, 0f, 1750f, 803f);
+        Check(Select(new("Achievement", true, wrapper, achievement, viewport, true), out selected, out source)
+            && selected == achievement && source == NativeUiBoundsSource.WindowCollision);
+        Check(Select(new("Achievement", true, wrapper, achievement, viewport), out selected, out source)
+            && selected == wrapper && source == NativeUiBoundsSource.WindowFrame);
+        Check(Select(new("Achievement", true, wrapper, new(20, 20, 550, 42), viewport, true), out selected, out source)
+            && selected == wrapper && source == NativeUiBoundsSource.WindowFrame);
+        Check(!NativeUiWindowPolicy.TryBounds(new("Character", true, achievement, null, null), default, out _, out _, out _));
 
         bool Select(NativeUiWindowEvidence evidence, out ScreenRectangle rectangle, out NativeUiBoundsSource selectedSource)
             => NativeUiWindowPolicy.TryBounds(evidence, viewport, out rectangle, out selectedSource, out _);
+    }
+
+    private static void GaugePlacement()
+    {
+        var origin = new Vector2(100f, 40f);
+        var gauges = new NativeGaugeBounds();
+        HudReplacements[] bits = [HudReplacements.Parameters, HudReplacements.Experience, HudReplacements.Casts];
+        string[] names = ["_ParameterWidget", "_Exp", "_CastBar", "_TargetInfoCastBar", "_FocusTargetInfo", "CastBarEnemy"];
+        foreach (var size in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440), new Vector2(5120, 1440) })
+        foreach (var dpi in new[] { .8f, 1f, 1.25f, 1.5f, 2f })
+        {
+            var viewport = ScreenRectangle.FromPositionSize(origin, size);
+            gauges.Clear();
+            gauges.Add("_Exp", viewport, viewport);
+            gauges.Add("_CastBar", new(-100, -100, -10, -10), viewport);
+            gauges.Add("Inventory", new(200, 100, 400, 300), viewport);
+            Check(gauges.Obstacles(HudReplacements.None).IsEmpty);
+            for (var i = 0; i < names.Length; i++)
+                gauges.Add(names[i], ScreenRectangle.FromPositionSize(new(150 + i * 60, 140), new Vector2(40,20) * dpi), viewport);
+            for (var subset = 0; subset < 8; subset++)
+            {
+                var hidden = HudReplacements.Target | HudReplacements.Focus;
+                for (var i = 0; i < bits.Length; i++) if ((subset & (1 << i)) != 0) hidden |= bits[i];
+                var remaining = gauges.Obstacles(hidden);
+                var index = 0;
+                for (var i = 0; i < names.Length; i++)
+                    if (i >= bits.Length || (hidden & bits[i]) == 0)
+                        Check(remaining[index++].Left == 150 + i * 60);
+                Check(remaining.Length == index);
+            }
+            var layout = new ModuleLayoutConfiguration { AnchorX = 1, AnchorY = 1 };
+            var panel = new Vector2(320, 240) * dpi;
+            var first = LayoutPolicy.ToPixelPosition(layout, origin, size, new(panel.X, float.NaN));
+            Check(first.X == viewport.Right - panel.X);
+            var settled = LayoutPolicy.ToPixelPosition(layout, origin, size, panel);
+            Check(settled + panel == origin + size);
+            Check(SharedHudPolicy.AvoidNative(origin + size * 2, panel, origin, size, []) == settled);
+            Check(layout.AnchorX == 1 && layout.AnchorY == 1);
+        }
+        ScreenRectangle[] cross = [new(410, 40, 480, 640), new(100, 330, 900, 390)];
+        var position = SharedHudPolicy.AvoidNative(new(390, 310), new(120, 80), origin, new(800, 600), cross);
+        Check(!cross.Any(g => g.Intersects(ScreenRectangle.FromPositionSize(position, new(120, 80)))));
+        Check(position.X >= origin.X && position.Y >= origin.Y && position.X + 120 <= 900 && position.Y + 80 <= 640);
     }
     public static void Persistence()
     {

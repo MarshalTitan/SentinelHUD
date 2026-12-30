@@ -23,6 +23,7 @@ internal static class NativeUiRenderingTests
 
     public static void Commands()
     {
+        Context(PartialWindowClipping);
         foreach (var full in new[] { false, true })
         Context(() =>
         {
@@ -57,6 +58,50 @@ internal static class NativeUiRenderingTests
                 ImGui.Render();
             }
         });
+    }
+
+    private static void PartialWindowClipping()
+    {
+        var io = ImGui.GetIO();
+        var clipper = new NativeUiDrawClipper();
+        var input = new NativeUiInputPartition();
+        foreach (var size in new[] { new Vector2(1280,720), new Vector2(3440,1440), new Vector2(5120,1440) })
+        foreach (var scale in new[] { 1f, 1.25f, 1.5f, 2f })
+        {
+            io.DisplaySize = size;
+            io.FontGlobalScale = scale;
+            ImGui.NewFrame();
+            var viewport = ScreenRectangle.FromPositionSize(Vector2.Zero, size);
+            var panel = new ScreenRectangle(0, 0, size.X / 2, size.Y / 2);
+            var wrapper = new ScreenRectangle(0, 0, size.X * .875f, size.Y);
+            var progress = new ScreenRectangle(size.X / 2 - 160 * scale, size.Y / 2 - 80 * scale,
+                size.X / 2 + 160 * scale, size.Y / 2 - 60 * scale);
+            Check(NativeUiWindowPolicy.TryBounds(new("Character", true, wrapper, panel, viewport, true),
+                viewport, out var region, out _, out _) && region == panel, "Hidden wrapper obscures the bar");
+            clipper.Mask.Clear();
+            clipper.Mask.Add(region);
+            Check(clipper.Mask.Intersects(progress) && !clipper.Mask.FullyCovers(progress), "Partial bar reported as hidden");
+            var min = new Vector2(progress.Left, progress.Top);
+            var max = new Vector2(progress.Right, progress.Bottom);
+            var list = ImGui.GetBackgroundDrawList();
+            list.PushClipRect(min, max, true);
+            list.AddRectFilled(min, max, 0xFF44EE77);
+            list.PopClipRect();
+            var regions = input.Split(min, max, clipper.Mask);
+            Check(regions.Count == 1 && regions[0] == (progress with { Left = panel.Right }),
+                "Input clipped beyond the actual menu");
+            Check(clipper.Apply(list), "Partial bar missing its clip");
+            var emitted = 0;
+            foreach (var cmd in list.CmdBuffer)
+            {
+                if (cmd.ElemCount == 0) continue;
+                emitted++;
+                Check(new ScreenRectangle(cmd.ClipRect.X,cmd.ClipRect.Y,cmd.ClipRect.Z,cmd.ClipRect.W) == regions[0],
+                    "Drawing and input no longer agree");
+            }
+            Check(emitted == 1, "Visible bar missing or duplicated");
+            ImGui.Render();
+        }
     }
 
     public static void SharedLists() => Context(() =>

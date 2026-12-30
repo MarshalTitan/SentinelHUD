@@ -141,6 +141,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Condition,
             diagnostics,
             ReadGoalPins, ReadPrismPalette);
+        lifetime.Add(new PlayerGaugeFallback(AddonLifecycle,hudRenderer.Gauges,() => configuration.Current));
         configurationWindow = lifetime.Add(new ConfigurationWindow(
             configuration, hudRenderer, ecosystemStatus,
             diagnostics, store, PluginInterface));
@@ -209,7 +210,8 @@ public sealed partial class Plugin : IDalamudPlugin
         try
         {
             configurationWindow.FinishSharedDrag();
-            hudRenderer.Draw();
+            try { hudRenderer.Draw(); }
+            catch (Exception e) { hudRenderer.Failed(e); }
             windows.Draw();
             configuration.FlushIfDue();
         }

@@ -14,7 +14,7 @@ using SentinelHUD.Services;
 
 namespace SentinelHUD.UI;
 
-public sealed class HudRenderer
+public sealed partial class HudRenderer
 {
     private static readonly Vector2 UnknownWindowSize = new(285f, 120f);
     private readonly ConfigurationCoordinator<Configuration> configuration;
@@ -195,11 +195,16 @@ public sealed class HudRenderer
 
     public void Draw()
     {
+        Gauges.Clear();
+        painted = HudReplacements.None;
+        HealthState = ManaState = CastState = ExperienceState = BarState.Pending;
+        LastFailure = "";
         actorInteractions.RefreshContextMenuState();
         var viewport = ImGui.GetMainViewport();
         var config = configuration.Current;
         NativeUiOcclusion.Update(config.RespectNativeWindows && config.Enabled
-            && clientState.IsLoggedIn && !gameGui.GameUiHidden, viewport.Pos, viewport.Size);
+            && clientState.IsLoggedIn && !gameGui.GameUiHidden, viewport.Pos, viewport.Size,
+            config.Enabled && clientState.IsLoggedIn && !gameGui.GameUiHidden);
         NativeUiClippedModules = 0; NativeUiClippedSharedLayers = 0;
         var background = ImGui.GetBackgroundDrawList();
         var foreground = ImGui.GetForegroundDrawList();
@@ -227,6 +232,7 @@ public sealed class HudRenderer
         ResetVisibilityState();
         var runtime = GetRuntimeVisibilityState();
         var player = config.Enabled ? data.LocalPlayer : null;
+        DrawVitals(config,runtime,player);
         var target = config.Enabled ? data.Target : null;
 
         positionMarker.Draw(config.PlayerPositionMarker, config.Enabled, player,
@@ -245,7 +251,7 @@ public sealed class HudRenderer
         }
 
         var focus = data.FocusTarget;
-        playerCastSnapshot = data.GetCastSnapshot(player);
+
         var sameActor = CastSnapshot.SameActor(player?.GameObjectId ?? 0, target?.GameObjectId ?? 0);
         targetCastSnapshot = CastSnapshot.ForTarget(player?.GameObjectId ?? 0, playerCastSnapshot,
             target?.GameObjectId ?? 0, sameActor ? playerCastSnapshot : data.GetCastSnapshot(target));
@@ -256,16 +262,6 @@ public sealed class HudRenderer
         TargetOfTargetResolved = targetOfTarget is not null;
         FocusTargetTargetResolved = focusTargetTarget is not null;
 
-        if (ShouldDrawModule(config.Player, config.Locked, runtime) && (player is not null || !config.Locked))
-        {
-            if (HudStudio.For("parameters").AllowHud)
-            {
-                DrawModule(HudModuleKind.Player, config.Player, config, player, DrawPlayer);
-                PlayerVisible = true;
-            }
-            else if (player != null)
-                DrawAttachmentsOnly(HudModuleKind.Player, config.Player, config, player);
-        }
         if (ShouldDrawModule(config.Target, config.Locked, runtime) && (target is not null || !config.Locked))
         {
             if (HudStudio.For("target").AllowHud)
@@ -303,7 +299,6 @@ public sealed class HudRenderer
 
         if (ShowCasts)
         {
-            DrawSeparateCast(HudModuleKind.PlayerCast, config.PlayerCast, config, player, runtime);
             DrawSeparateCast(HudModuleKind.TargetCast, config.TargetCast, config, target, runtime);
         }
         if (ShouldDrawModule(config.CurrencyTracker, config.Locked, runtime))
@@ -391,14 +386,30 @@ public sealed class HudRenderer
 
     private void DrawAttachedMeters(IGameObject? actor, HudModuleConfiguration module)
     {
-        if (module is PlayerModuleConfiguration { ShowExperience: true } player && ShowExperience && actor is ICharacter character)
-            DrawExperience(player, character.ClassJob.RowId);
+        if (module is PlayerModuleConfiguration player)
+        {
+            if (ExperienceState == BarState.Pending && experience is { } gauge)
+            {
+                var before = ImGui.GetWindowDrawList().IdxBuffer.Size;
+                DrawExperience(player,gauge);
+                if (ImGui.GetWindowDrawList().IdxBuffer.Size > before) painted |= HudReplacements.Experience;
+            }
+            if (!configuration.Current.PlayerCast.Enabled && CastState == BarState.Pending)
+            {
+                var before = ImGui.GetWindowDrawList().IdxBuffer.Size;
+                if (playerCastSnapshot.IsCasting)
+                    DrawCast(playerCastSnapshot,player,player.ShowCastName,player.ShowCastBar,
+                        player.ShowCastPercentage,player.ShowCastRemainingTime);
+                else if (!configuration.Current.Locked)
+                    DrawMeter(.62f,0f,player.BarHeight,"Cast preview",player.HpTextAlignment,
+                        SentinelPalette.AccentBlue,Vector4.Zero,resourceLook:HudStudio.For("casts").Look);
+                if (ImGui.GetWindowDrawList().IdxBuffer.Size > before) painted |= HudReplacements.Casts;
+            }
+            return;
+        }
         if (!ShowCasts || actor is not IBattleChara battle) return;
         switch (module)
         {
-            case PlayerModuleConfiguration p when CastPresentationPolicy.ShowAttached(p, configuration.Current.PlayerCast):
-                DrawCast(playerCastSnapshot, p, p.ShowCastName, p.ShowCastBar, p.ShowCastPercentage, p.ShowCastRemainingTime);
-                break;
             case TargetModuleConfiguration t when CastPresentationPolicy.ShowAttached(t, configuration.Current.TargetCast):
                 DrawCast(targetCastSnapshot, t, t.ShowCastName, t.ShowCastBar, t.ShowCastPercentage, false);
                 break;
@@ -419,16 +430,30 @@ public sealed class HudRenderer
         var desiredPosition = LayoutPolicy.ToPixelPosition(module.Layout, viewport.WorkPos,
             viewport.WorkSize, layoutSize);
         var component = SharedHudPolicy.Component(kind);
+        // Keep player bars at their saved anchors when replacing native gauges.
+        // Other stock widgets (including CP/GP) remain placement obstacles.
+        var own = HudReplacements.None;
+        if (kind == HudModuleKind.Player && actor is ICharacter owner)
+        {
+            if (!attachmentsOnly && data.IsCombatJob(owner) && owner.MaxMp > 0 &&
+                root.Player.MpDisplay is MpDisplayMode.BarOnly or MpDisplayMode.BarAndText)
+                own |= HudReplacements.Parameters;
+            if (experience != null && !ExperienceFromPlayer) own |= HudReplacements.Experience;
+            if (!root.PlayerCast.Enabled && playerCastSnapshot.IsCasting && root.Player.ShowCastBar && ShowCasts)
+                own |= HudReplacements.Casts;
+        }
+        if (kind == HudModuleKind.PlayerCast && root.PlayerCast.ShowCastBar) own |= HudReplacements.Casts;
         if (root.Locked && component != null)
             desiredPosition = SharedHudPolicy.AvoidNative(desiredPosition, layoutSize, viewport.WorkPos,
-                viewport.WorkSize, NativeUiOcclusion.Gauges);
+                viewport.WorkSize, NativeUiOcclusion.Obstacles(own));
         panelLook = component == null || attachmentsOnly ? null : HudStudio.For(component).Look;
         baseScale = module.Scale * root.GlobalScale;
         var panelOpacity = (panelLook?.Opacity ?? module.Opacity) * root.GlobalOpacity;
         ImGui.SetNextWindowPos(desiredPosition, ImGuiCond.Always);
 
-        ImGui.SetNextWindowSizeConstraints(new Vector2(module.Width, 1f),
-            new Vector2(module.Width, float.MaxValue));
+        // A fixed width and measured height avoids inheriting an auto-fit width
+        // from an empty or previously suppressed frame.
+        ImGui.SetNextWindowSize(new Vector2(module.Width, 0f), ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(panelOpacity * ((panelLook?.Background >> 24) / 255f ?? 1f));
         var arc = !attachmentsOnly && kind is HudModuleKind.Player or HudModuleKind.Target && module.BarStyle == HudBarStyle.Arc;
         var currency = kind == HudModuleKind.CurrencyTracker;
@@ -478,12 +503,14 @@ public sealed class HudRenderer
             };
             var began = ImGui.Begin(title, flags);
             var moduleDrawList = ImGui.GetWindowDrawList();
+            var firstIndex = moduleDrawList.IdxBuffer.Size;
+            var measured = ImGui.IsWindowAppearing();
             try
             {
                 ImGui.SetWindowFontScale(PanelScale);
                 hasHeaderBounds = false;
                 renderedMeterCount = 0;
-                meterOpacity = module is CastModuleConfiguration ? module.Opacity * root.GlobalOpacity : 1f;
+                meterOpacity = module.Opacity * root.GlobalOpacity;
                 if (began)
                 {
                     if (actorRequired && actor is null && arc)
@@ -493,6 +520,9 @@ public sealed class HudRenderer
                     else
                         drawContent(actor, module);
                 }
+
+                if (kind == HudModuleKind.PlayerCast && moduleDrawList.IdxBuffer.Size > firstIndex)
+                    painted |= HudReplacements.Casts;
 
                 var actualPosition = ImGui.GetWindowPos();
                 var actualSize = ImGui.GetWindowSize();
@@ -543,6 +573,8 @@ public sealed class HudRenderer
                 if (NativeUiOcclusion.Mask.Intersects(ScreenRectangle.FromPositionSize(
                     desiredPosition, state.LastContentSize)) && nativeUiClipper.Apply(moduleDrawList))
                     NativeUiClippedModules++;
+                FinishVitals(kind,began && !measured,moduleDrawList.IdxBuffer.Size > firstIndex,
+                    desiredPosition,state.LastContentSize,viewport.Pos,viewport.Size,root);
             }
         }
         finally
@@ -557,8 +589,22 @@ public sealed class HudRenderer
     private void DrawPlayer(IGameObject? actor, HudModuleConfiguration baseConfiguration)
     {
         var config = (PlayerModuleConfiguration)baseConfiguration;
+        var start = ImGui.GetWindowDrawList().IdxBuffer.Size;
         if (actor is not ICharacter character)
+        {
+            if (configuration.Current.Locked) return;
+            if (config.BarStyle == HudBarStyle.Arc) DrawArcPreview(HudModuleKind.Player,config);
+            else
+            {
+                DrawMeter(.76f,0f,config.BarHeight,"HP preview",config.HpTextAlignment,
+                    configuration.Current.Appearance.PlayerHealth.ToVector4(),Vector4.Zero);
+                if (config.MpDisplay != MpDisplayMode.Off)
+                    DrawMeter(.54f,0f,config.BarHeight,"MP preview",config.HpTextAlignment,MpColour,Vector4.Zero);
+            }
+            if (ImGui.GetWindowDrawList().IdxBuffer.Size > start) painted |= HudReplacements.Parameters;
+            DrawAttachedMeters(null,config);
             return;
+        }
         if (config.BarStyle == HudBarStyle.Arc)
             DrawActorArc(actor, character, HudModuleKind.Player, config, config.MpDisplay,
                 config.ShieldDisplay, config.ShowName, config.ShowLevel, config.ShowJob, config.ShowRole);
@@ -570,6 +616,7 @@ public sealed class HudRenderer
             DrawShieldText(character, config.ShieldDisplay);
             DrawMp(character, config, config.MpDisplay);
         }
+        if (ImGui.GetWindowDrawList().IdxBuffer.Size > start) painted |= HudReplacements.Parameters;
         DrawAttachedMeters(actor, config);
         if (config.ShowStatuses && actor is IBattleChara battleChara)
             DrawStatuses(battleChara);
@@ -930,25 +977,16 @@ public sealed class HudRenderer
             MpStyle.HasValue ? module.Opacity * configuration.Current.GlobalOpacity : null);
     }
 
-    private unsafe void DrawExperience(PlayerModuleConfiguration module, uint currentJob)
+    private void DrawExperience(PlayerModuleConfiguration module, ExperienceGauge gauge)
     {
-        if (!clientState.IsLoggedIn || condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
-            return;
-        // Read only scalar fields from the game's current XP gauge. No node
-        // changes, retained pointers or actor names are needed.
-        var addon = gameGui.GetAddonByName<FFXIVClientStructs.FFXIV.Client.UI.AddonExp>("_Exp");
-        if (addon is null || addon->RootNode is null ||
-            ExperienceGauge.Read(currentJob, addon->ClassJob, addon->CurrentExp, addon->RequiredExp,
-                addon->RestedExp) is not { } gauge)
-            return;
         var appearance = configuration.Current.Appearance;
         var style = appearance.FollowPrismXp ? prism.Current : null;
         var xp = HudStudio.For("experience").Look;
         var colour = PrismMeter.ColourOr(xp.Foreground, PrismBarPalette.LinkedColour(appearance.Experience.ToVector4(), style?.Xp));
         var rested = colour with { W = colour.W * .32f };
-        var label = $"XP  {gauge.Fraction * 100f:0.0}%";
+        var label = previewXp ? "XP preview" : $"XP  {gauge.Fraction * 100f:0.0}%";
         var full = $"{label}   {HudFormatting.Number(gauge.Current, module.NumberFormat)} / {HudFormatting.Number(gauge.Required, module.NumberFormat)}";
-        var text = ImGui.CalcTextSize(full).X + 12f <= ImGui.GetContentRegionAvail().X ? full : label;
+        var text = !previewXp && ImGui.CalcTextSize(full).X + 12f <= ImGui.GetContentRegionAvail().X ? full : label;
         DrawMeter(gauge.Fraction, gauge.RestedFraction, Math.Max(module.BarHeight, ImGui.GetTextLineHeight() + 2f),
             text, module.HpTextAlignment, colour, rested, style, module.Opacity * configuration.Current.GlobalOpacity, xp);
     }

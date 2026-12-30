@@ -85,7 +85,7 @@ public static class LayoutPolicy
             return IsFinite(pixelPosition) ? pixelPosition : Vector2.Zero;
 
         var safeWindow = SanitizeWindowSize(windowSize, workSize);
-        var maximum = workPosition + workSize - safeWindow;
+        var maximum = workPosition + (workSize - safeWindow);
         return Vector2.Clamp(IsFinite(pixelPosition) ? pixelPosition : workPosition, workPosition, maximum);
     }
 
@@ -176,8 +176,10 @@ public static class LayoutPolicy
 
     private static Vector2 SanitizeWindowSize(Vector2 size, Vector2 workSize)
     {
-        if (!IsFinite(size) || size.X <= 0f || size.Y <= 0f)
-            size = new Vector2(240f, 110f);
+        // Auto-sizing can leave one axis unknown on a fresh frame. Retain
+        // the measured width of a wide module when height is still pending.
+        if (!float.IsFinite(size.X) || size.X <= 0f) size.X = 240f;
+        if (!float.IsFinite(size.Y) || size.Y <= 0f) size.Y = 110f;
         return Vector2.Min(size, workSize);
     }
 

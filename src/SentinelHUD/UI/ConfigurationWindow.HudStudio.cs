@@ -7,6 +7,28 @@ namespace SentinelHUD.UI;
 
 public sealed partial class ConfigurationWindow
 {
+    private void DrawBarStatus()
+    {
+        var c = configuration.Current;
+        var p = renderer.PanelPosition;
+        var size = renderer.PanelSize;
+        ImGui.TextWrapped($"HP ({c.Player.BarStyle}) · {PlayerVisibility.Describe(renderer.HealthState)}");
+        ImGui.TextWrapped($"MP · {PlayerVisibility.Describe(renderer.ManaState)}");
+        ImGui.TextWrapped($"Player cast · {PlayerVisibility.Describe(renderer.CastState)}");
+        ImGui.TextWrapped($"XP · {PlayerVisibility.Describe(renderer.ExperienceState)}" +
+            (renderer.ExperienceFromPlayer ? " (player state)" : ""));
+        if (renderer.PlayerVisible)
+            ImGui.TextWrapped($"Last player panel · {p.X:0}, {p.Y:0} · {size.X:0} × {size.Y:0} · opacity {c.GlobalOpacity * c.Player.Opacity:P0}");
+        if (renderer.LastFailure.Length > 0)
+            ImGui.TextWrapped("Native fallback · " + renderer.LastFailure);
+        if (renderer.HealthState is BarState.Clipped or BarState.Covered)
+        {
+            var panel = ScreenRectangle.FromPositionSize(p,size);
+            foreach (var window in renderer.NativeUiOcclusion.Windows)
+                if (window.Bounds.Intersects(panel)) ImGui.TextWrapped("Overlapping window · " + window.Name);
+        }
+    }
+
     private bool drawingInspector;
     private sealed record SharedDrag(string Component, ulong Character, HudLook Original, HudLook Value, HudLook Effective);
     private SharedDrag? sharedDrag;
@@ -63,6 +85,16 @@ public sealed partial class ConfigurationWindow
             {
                 Update(root => root.SetHudLock(!root.Locked));
                 renderer.RequestRepositionAll();
+            }
+            if (id is "parameters" or "experience" or "casts")
+            {
+                DrawToggle("Respect Native Windows",c.RespectNativeWindows,
+                    value => Update(root => root.RespectNativeWindows = value));
+                ImGui.TextUnformatted("Global opacity");
+                DrawGlobalOpacityControl();
+                ImGui.TextUnformatted("Global scale");
+                DrawGlobalScaleControl();
+                DrawBarStatus();
             }
             switch (id)
             {

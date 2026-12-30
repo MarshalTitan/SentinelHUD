@@ -621,6 +621,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
     {
         var config = configuration.Current.Player;
         DrawModuleVisibility(HudModuleKind.Player, config);
+        if (!drawingInspector && ImGui.CollapsingHeader("Player bar diagnostics")) DrawBarStatus();
         DrawBarStyle(HudModuleKind.Player, config);
         DrawToggle("Show XP bar", config.ShowExperience, value => Update(c => c.Player.ShowExperience = value));
         if (config.ShowExperience)
@@ -1427,7 +1428,7 @@ public sealed partial class ConfigurationWindow : Window, IDisposable
         }
         ImGui.Separator();
         ImGui.TextWrapped($"Sentinel ecosystem status: {ecosystemStatus.StateDescription}");
-        ImGui.TextWrapped($"Player module visible: {renderer.PlayerVisible}");
+        DrawBarStatus();
         ImGui.TextWrapped($"Target visible / resolved: {renderer.TargetVisible} / {renderer.TargetResolved}");
         ImGui.TextWrapped($"Focus visible / resolved: {renderer.FocusTargetVisible} / {renderer.FocusTargetResolved}");
         ImGui.TextWrapped($"Focus Target's Target resolved: {renderer.FocusTargetTargetResolved}");

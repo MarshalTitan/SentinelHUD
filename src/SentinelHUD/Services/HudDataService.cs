@@ -33,7 +33,37 @@ public sealed class HudDataService
             .ToDictionary(job => job.ClassJobId);
     }
 
-    public IPlayerCharacter? LocalPlayer => IsUsable(objectTable.LocalPlayer) ? objectTable.LocalPlayer : null;
+    public IPlayerCharacter? LocalPlayer
+    {
+        get
+        {
+            var actor = objectTable.LocalPlayer;
+            if (IsUsable(actor)) return actor;
+            // The local wrapper can lag behind the object table on a reload.
+            var state = Plugin.PlayerState;
+            if (!state.IsLoaded || state.EntityId is 0 or 0xe0000000) return null;
+            var current = objectTable.SearchById(state.EntityId) as IPlayerCharacter;
+            return IsUsable(current) && current!.EntityId == state.EntityId ? current : null;
+        }
+    }
+
+    public bool IsCombatJob(ICharacter actor) => GetJob(actor)?.Category is
+        JobCategory.Tank or JobCategory.Healer or JobCategory.MeleeDps or JobCategory.PhysicalRangedDps
+        or JobCategory.MagicalRangedDps or JobCategory.LimitedJob;
+
+    // Use the real, unsynced class level. Never invent a percentage on a
+    // limited job or carry the previous class's rested XP across job changes.
+    public ExperienceGauge? Experience(uint id)
+    {
+        var player = Plugin.PlayerState;
+        if (!player.IsLoaded || id == 0 || id > byte.MaxValue || player.ClassJob.RowId != id ||
+            !dataManager.GetExcelSheet<ClassJob>().TryGetRow(id,out var job) || job.IsLimitedJob) return null;
+        var level = player.GetClassJobLevel(job);
+        if (level <= 0 || !dataManager.GetExcelSheet<ParamGrow>().TryGetRow((uint)level,out var progress) ||
+            progress.ExpToNext <= 0) return null;
+        var current = player.GetClassJobExperience(job);
+        return current < 0 ? null : ExperienceGauge.Read(id,(byte)id,(uint)current,(uint)progress.ExpToNext,0);
+    }
 
     public IGameObject? Target => Validate(targetManager.Target);
 
@@ -84,6 +114,14 @@ public sealed class HudDataService
         if (!IsUsable(actor) || actor is not ICharacter) return default;
         try
         {
+            if (actor is IBattleChara battle)
+            {
+                // Prefer Dalamud's display timing, which includes cast speed adjustments.
+                if (!battle.IsCasting) return default;
+                var live = CastSnapshot.Create(battle.GameObjectId,true,battle.CastActionId,battle.CastActionType,
+                    battle.CurrentCastTime,battle.TotalCastTime);
+                if (live.IsCasting) return live;
+            }
             var native = (NativeCharacter*)actor.Address;
             if (native == null || native->VirtualTable == null) return default;
             // Character's virtual getter also supports characters without an IBattleChara wrapper.
